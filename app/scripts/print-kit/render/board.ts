@@ -8,10 +8,10 @@ import { squareGridPosition } from "../../../src/logic/layout";
 import type { Square } from "../../../src/types";
 import { BOARD_MM, OVERLAP_MM, boardQuadrants, type BoardQuadrant } from "../layout";
 import { pageDocument, type Sheet } from "./page";
+import { INK, esc } from "./util";
 
 /** 盤の地色(テンプレートの淡緑)。後続タスクもここを見る */
 export const BOARD_GROUND = "#cfe3d0";
-const INK = "#1a1a1a";
 const LOGO_RED = "#c8172a";
 
 export const TILE_NAME_FONT_MM = 2.6;
@@ -27,9 +27,6 @@ export function tileUsableWidthMm(): number {
 }
 
 const mm = (n: number) => `${+n.toFixed(3)}mm`;
-
-const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** 盤の内側へ向けるための回転角。下辺0、左列+90、上辺180、右列-90 */
 function rotationDeg(row: number, col: number): number {

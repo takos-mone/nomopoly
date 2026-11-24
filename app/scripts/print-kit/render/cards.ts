@@ -4,8 +4,9 @@
  */
 import { buildDeck, type PrintCard } from "../data";
 import { CARD_MM } from "../layout";
-import { esc, imposeSheets, INK } from "./impose";
+import { imposeSheets } from "./impose";
 import type { Sheet } from "./page";
+import { INK, esc } from "./util";
 
 const PILE_STYLE = {
   chance: { label: "チャンス", band: "#f2c230", ink: INK },

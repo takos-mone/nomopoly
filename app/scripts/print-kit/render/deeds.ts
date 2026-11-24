@@ -5,8 +5,9 @@
 import { COLOR_GROUP_HEX } from "../../../src/data/board";
 import { buildDeeds, type Deed } from "../data";
 import { DEED_MM } from "../layout";
-import { esc, imposeSheets, INK } from "./impose";
+import { imposeSheets } from "./impose";
 import type { Sheet } from "./page";
+import { INK, esc } from "./util";
 
 const MONOPOLY_MARK = "#c8172a";
 const NEUTRAL_BAND = "#d8d8d8";
@@ -32,7 +33,7 @@ function propertyBody(deed: Deed): string {
 
 function convenienceBody(deed: Deed): string {
   const rows = deed.convenienceRent!
-    .map((rent, i) => `<tr><th>${i + 1}軒</th><td>${rent}</td></tr>`)
+    .map((rent, i) => `<tr><th>${i + 1}軒</th><td data-rent="convenience-${i + 1}">${rent}</td></tr>`)
     .join("");
   return (
     `<div class="rent-title">飲み代 <span>(unit)・持っている軒数</span></div>` +

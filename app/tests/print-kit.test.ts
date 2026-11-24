@@ -220,7 +220,10 @@ describe('print kit deeds and cards', () => {
   it('prints the convenience ladder and the utility rule on their own deeds', () => {
     const deeds = buildDeeds();
     const conv = deedCardHtml(deeds.find((d) => d.kind === 'convenience')!);
-    for (const n of [3, 6, 9, 12]) expect(conv).toMatch(new RegExp(`>${n}\\b`));
+    const convDeed = deeds.find((d) => d.kind === 'convenience')!;
+    const read = [...conv.matchAll(/data-rent="convenience-(\d)"[^>]*>([^<]*)</g)];
+    expect(read.map((m) => Number(m[1]))).toEqual(convDeed.convenienceRent!.map((_, i) => i + 1));
+    expect(read.map((m) => Number(m[2]))).toEqual(convDeed.convenienceRent);
     const util = deeds.find((d) => d.kind === 'utility')!;
     expect(deedCardHtml(util)).toContain(util.utilityNote);
   });
@@ -252,6 +255,13 @@ describe('print kit deeds and cards', () => {
     expect(cardSheets().map((s) => count(s.html, 'pcard'))).toEqual(imposeCounts(70, cardGrid.perSheet));
     expect(deedSheets()[0].html).toContain(`${DEED_MM.widthMm}mm`);
     expect(cardSheets()[0].html).toContain(`${CARD_MM.widthMm}mm`);
+  });
+
+  it('keeps the sheet caption in the flow, inside the 5mm margin', () => {
+    for (const sheet of [...deedSheets(), ...cardSheets()]) {
+      expect(sheet.html, sheet.name).toContain('sheet-note');
+      expect(sheet.html, sheet.name).not.toMatch(/\.sheet-note\s*\{[^}]*(position\s*:\s*absolute|(?<![-\w])(top|right|bottom|left)\s*:)/);
+    }
   });
 
   it('draws a cut line on every piece', () => {

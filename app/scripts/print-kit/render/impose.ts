@@ -1,11 +1,7 @@
 /** 同じ寸法の小片(権利書・カード)をA4へ敷き詰める。割り付けは layout.ts の gridFor / imposeCounts に任せる */
 import { gridFor, imposeCounts } from "../layout";
 import { pageDocument, type Sheet } from "./page";
-
-export const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-export const INK = "#1a1a1a";
+import { esc } from "./util";
 
 export interface ImposeSpec {
   /** シート名の接頭辞。"deeds" なら deeds-1, deeds-2 ... */
@@ -31,7 +27,7 @@ export function imposeSheets(spec: ImposeSpec): Sheet[] {
       `grid-auto-rows:${heightMm}mm">${body}</div>` +
       `<div class="sheet-note">${esc(spec.caption)} ${i + 1}/${total}</div>`;
     const css = `${spec.css}
-.sheet-note { position: absolute; right: 5mm; bottom: 1.5mm; font-size: 2.4mm; color: #555; }`;
+.sheet-note { margin-top: 1.5mm; font-size: 2.4mm; color: #555; }`;
     return { name: `${spec.namePrefix}-${i + 1}`, html: pageDocument(html, css) };
   });
 }
