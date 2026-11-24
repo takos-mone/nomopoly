@@ -6,6 +6,9 @@ import { pageDocument } from '../scripts/print-kit/render/page';
 import { TILE_NAME_FONT_MM, boardSheets, overlapGuides, tileUsableWidthMm } from '../scripts/print-kit/render/board';
 import { deedCardHtml, deedSheets } from '../scripts/print-kit/render/deeds';
 import { cardSheets } from '../scripts/print-kit/render/cards';
+import { partSheets } from '../scripts/print-kit/render/parts';
+import { scoreSheet } from '../scripts/print-kit/render/score';
+import { DEFAULT_ELIMINATION_THRESHOLD } from '../src/logic/elimination';
 import { BOARD } from '../src/data/board';
 import { calcMortgageExemption, calcPropertyRent } from '../src/logic/rent';
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, cardWeight } from '../src/data/cards';
@@ -267,5 +270,46 @@ describe('print kit deeds and cards', () => {
   it('draws a cut line on every piece', () => {
     expect(deedSheets()[0].html).toMatch(/dashed/);
     expect(cardSheets()[0].html).toMatch(/dashed/);
+  });
+});
+
+describe('print kit parts and score sheet', () => {
+  it('prints the exemption chips, taxi tickets, level tiles and standees', () => {
+    expect(partSheets()).toHaveLength(3);
+    const html = partSheets().map((s) => s.html).join('');
+    const count = (needle: string) => html.split(needle).length - 1;
+    expect(count('data-chip="1"')).toBe(40);
+    expect(count('data-chip="5"')).toBe(24);
+    expect(count('data-chip="10"')).toBe(12);
+    expect(count('data-part="taxi"')).toBe(12);
+    expect(count('data-part="level"')).toBe(40); // Lv.1〜Lv.4と最大の5種×8
+    expect(count('data-part="standee"')).toBe(6);
+  });
+
+  it('prints one on/off marker per player for each lasting card effect', () => {
+    const html = partSheets().map((s) => s.html).join('');
+    for (const label of ['倍プッシュ', '今夜は無礼講', '今日は休み', '休み中']) {
+      expect(html.split(label).length - 1).toBe(6);
+    }
+  });
+
+  it('gives each of six players a 10x20 grid up to the elimination line', () => {
+    const { html } = scoreSheet();
+    expect(DEFAULT_ELIMINATION_THRESHOLD).toBe(200);
+    expect(html.split('data-tick').length - 1).toBe(6 * DEFAULT_ELIMINATION_THRESHOLD);
+    expect(html.split('data-player-row').length - 1).toBe(6);
+  });
+
+  it('leaves room to write deferred drinks and an exemption tally', () => {
+    const { html } = scoreSheet();
+    expect(html).toContain('先送り');
+    expect(html).toContain('免除権');
+  });
+
+  it('sets the page orientation through pageDocument, portrait by default', () => {
+    expect(pageDocument('')).toMatch(/@page\s*\{\s*size:\s*210mm 297mm/);
+    expect(pageDocument('', '', 'landscape')).toMatch(/@page\s*\{\s*size:\s*297mm 210mm/);
+    expect(scoreSheet().html).toMatch(/@page\s*\{\s*size:\s*297mm 210mm/);
+    for (const s of partSheets()) expect(s.html).toMatch(/@page\s*\{\s*size:\s*210mm 297mm/);
   });
 });

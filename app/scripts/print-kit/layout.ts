@@ -44,3 +44,19 @@ export function gridFor(itemWidthMm: number, itemHeightMm: number): { cols: numb
   const rows = Math.floor((SHEET.heightMm - 2 * SHEET.marginMm) / itemHeightMm);
   return { cols, rows, perSheet: cols * rows };
 }
+
+/** 横置きA4の有効面(余白の内側)。スコアシートが使う */
+export const SHEET_LANDSCAPE_INNER_MM = {
+  widthMm: SHEET.heightMm - 2 * SHEET.marginMm,
+  heightMm: SHEET.widthMm - 2 * SHEET.marginMm,
+} as const;
+
+/** 免除権チップ(円)・タクシーチケット・状態マーカー・コマ(二つ折りの台紙)・レベルタイルの寸法 */
+export const CHIP_MM = { widthMm: 16, heightMm: 16 } as const;
+export const TAXI_MM = { widthMm: 48, heightMm: 20 } as const;
+export const MARKER_MM = { widthMm: 40, heightMm: 14 } as const;
+export const STANDEE_MM = { widthMm: 32, heightMm: 90 } as const;
+export const LEVEL_TILE_MM = { widthMm: 24, heightMm: 24 } as const;
+
+/** スコアシート。1人あたり cols 列の格子、1マス cellMm 角。段数は脱落ライン ÷ cols */
+export const SCORE_GRID = { cols: 10, cellMm: 4 } as const;

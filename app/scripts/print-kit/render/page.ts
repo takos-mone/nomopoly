@@ -10,9 +10,14 @@ export interface Sheet {
 const FONTS_HREF =
   "https://fonts.googleapis.com/css2?family=Jost:wght@600;700&family=Yusei+Magic&family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap";
 
-/** 1枚分のHTML文書。@page で用紙を固定し、Webフォントを読み込む */
-export function pageDocument(bodyHtml: string, extraCss = ""): string {
-  const { widthMm, heightMm, marginMm } = SHEET;
+export type Orientation = "portrait" | "landscape";
+
+/** 1枚分のHTML文書。@page で用紙を固定し、Webフォントを読み込む。省略時はA4縦、"landscape" でA4横 */
+export function pageDocument(bodyHtml: string, extraCss = "", orientation: Orientation = "portrait"): string {
+  const { marginMm } = SHEET;
+  const landscape = orientation === "landscape";
+  const widthMm = landscape ? SHEET.heightMm : SHEET.widthMm;
+  const heightMm = landscape ? SHEET.widthMm : SHEET.heightMm;
   return `<!doctype html>
 <html lang="ja">
 <head>
