@@ -5,3 +5,6 @@
 # Firebase
 .firebase/
 firebase-debug.log
+
+# ブレインストーミングの作業用
+.superpowers/
