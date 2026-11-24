@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState, gameReducer } from '../src/state/gameReducer';
 import { buildDeck, buildDeeds } from '../scripts/print-kit/data';
 import { BOARD_MM, DEED_MM, CARD_MM, OVERLAP_MM, boardQuadrants, gridFor, imposeCounts } from '../scripts/print-kit/layout';
+import { pageDocument } from '../scripts/print-kit/render/page';
+import { TILE_NAME_FONT_MM, boardSheets, tileUsableWidthMm } from '../scripts/print-kit/render/board';
 import { BOARD } from '../src/data/board';
 import { calcMortgageExemption, calcPropertyRent } from '../src/logic/rent';
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, cardWeight } from '../src/data/cards';
@@ -107,5 +109,46 @@ describe('print kit layout', () => {
     expect(imposeCounts(70, 16)).toEqual([16, 16, 16, 16, 6]);
     expect(imposeCounts(0, 9)).toEqual([]);
     expect(imposeCounts(9, 9)).toEqual([9]);
+  });
+});
+
+describe('print kit board', () => {
+  it('locks the paper size and loads the project fonts', () => {
+    const doc = pageDocument('<p>x</p>');
+    expect(doc).toContain('@page');
+    expect(doc).toContain('210mm');
+    expect(doc).toContain('297mm');
+    expect(doc).toContain('Zen+Maru+Gothic');
+    expect(doc).toContain('Jost');
+    expect(doc).not.toContain('Kabel');
+  });
+
+  it('emits four board sheets that each carry an overlap guide', () => {
+    const sheets = boardSheets();
+    expect(sheets.map((s) => s.name)).toEqual([
+      'board-1-tl', 'board-2-tr', 'board-3-bl', 'board-4-br',
+    ]);
+    for (const s of sheets) expect(s.html).toContain('data-overlap');
+  });
+
+  it('prints all forty square names across the four sheets', () => {
+    const all = boardSheets().map((s) => s.html).join('');
+    for (const square of BOARD) expect(all).toContain(square.name);
+  });
+
+  it('sets the logo as type, not as the raster banner', () => {
+    const all = boardSheets().map((s) => s.html).join('');
+    expect(all).toContain('NOMOPOLY');
+    expect(all).not.toContain('banner.png');
+  });
+
+  it('keeps every square name inside the tile width', () => {
+    // 全角1文字 = フォントサイズ、半角・記号は0.55倍として概算する
+    const widthMm = (s: string) =>
+      [...s].reduce((w, ch) => w + (/[\x20-\x7e｡-ﾟ]/.test(ch) ? 0.55 : 1) * TILE_NAME_FONT_MM, 0);
+    const usable = tileUsableWidthMm();
+    for (const square of BOARD) {
+      expect(widthMm(square.name), square.name).toBeLessThanOrEqual(usable * 2); // 2行まで許容
+    }
   });
 });
