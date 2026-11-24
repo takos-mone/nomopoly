@@ -37,8 +37,8 @@ function playerBlock(p: number): string {
     `<b>P${p + 1}</b><span class="name">名前</span></header>` +
     `<div class="pbody">${gridHtml()}` +
     `<div class="fields">` +
-    `<div class="field"><b>先送り</b><small>飲まずに後ろへ回した量。飲んだら格子へ</small><div class="lines"></div></div>` +
-    `<div class="field"><b>免除権</b><small>持っている枚数(正の字)</small><div class="box"></div></div>` +
+    `<div class="field" data-field="deferred"><b>先送り</b><small>飲まずに後ろへ回した量。飲んだら格子へ</small><div class="lines"></div></div>` +
+    `<div class="field" data-field="exemption"><b>免除権</b><small>持っている枚数(正の字)</small><div class="box"></div></div>` +
     `<div class="line-note">${DEFAULT_ELIMINATION_THRESHOLD}で脱落</div>` +
     `</div></div></section>`
   );

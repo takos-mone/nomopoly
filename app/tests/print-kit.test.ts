@@ -288,9 +288,18 @@ describe('print kit parts and score sheet', () => {
 
   it('prints one on/off marker per player for each lasting card effect', () => {
     const html = partSheets().map((s) => s.html).join('');
-    for (const label of ['倍プッシュ', '今夜は無礼講', '今日は休み', '休み中']) {
-      expect(html.split(label).length - 1).toBe(6);
-    }
+    const count = (needle: string) => html.split(needle).length - 1;
+    const LASTING = ['setIncomingMultiplier', 'setOutgoingMultiplier', 'setIncomingShield'];
+    const lastingCards = [...CHANCE_CARDS, ...COMMUNITY_CHEST_CARDS].filter((c) =>
+      c.effects.some((e) => LASTING.includes(e.kind)),
+    );
+    expect(lastingCards.length).toBeGreaterThan(0);
+    // 持続効果を持つカードが増えたら、対応するマーカーが無くてここで落ちる
+    for (const card of lastingCards) expect(count(`data-label="${card.name}"`), card.name).toBe(6);
+    // 休み中はカードではなく skipTurns の状態。カード由来の分とは別に明示する
+    expect(count('data-label="休み中"')).toBe(6);
+    expect(count('data-part="marker"')).toBe((lastingCards.length + 1) * 6);
+    expect(count('data-label=')).toBe(count('data-part="marker"'));
   });
 
   it('gives each of six players a 10x20 grid up to the elimination line', () => {
@@ -300,10 +309,15 @@ describe('print kit parts and score sheet', () => {
     expect(html.split('data-player-row').length - 1).toBe(6);
   });
 
-  it('leaves room to write deferred drinks and an exemption tally', () => {
-    const { html } = scoreSheet();
-    expect(html).toContain('先送り');
-    expect(html).toContain('免除権');
+  it('leaves room to write deferred drinks and an exemption tally for every player', () => {
+    const rows = scoreSheet().html.split('data-player-row').slice(1);
+    expect(rows).toHaveLength(6);
+    for (const row of rows) {
+      expect(row.split('data-field="deferred"').length - 1).toBe(1);
+      expect(row.split('data-field="exemption"').length - 1).toBe(1);
+    }
+    expect(scoreSheet().html).toContain('先送り');
+    expect(scoreSheet().html).toContain('免除権');
   });
 
   it('sets the page orientation through pageDocument, portrait by default', () => {

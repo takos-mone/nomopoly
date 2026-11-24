@@ -44,7 +44,7 @@ const taxiHtml = () =>
 
 function markerHtml(label: string, player: number): string {
   return (
-    `<div class="marker" data-part="marker" style="border-left-color:${PLAYER_COLORS[player]}">` +
+    `<div class="marker" data-part="marker" data-label="${esc(label)}" style="border-left-color:${PLAYER_COLORS[player]}">` +
     `<span class="mk-who">${esc(PLAYER_EMOJIS[player])}</span><b>${esc(label)}</b></div>`
   );
 }
