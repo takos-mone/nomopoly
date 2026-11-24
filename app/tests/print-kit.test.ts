@@ -4,6 +4,8 @@ import { buildDeck, buildDeeds } from '../scripts/print-kit/data';
 import { BOARD_MM, DEED_MM, CARD_MM, OVERLAP_MM, boardQuadrants, gridFor, imposeCounts } from '../scripts/print-kit/layout';
 import { pageDocument } from '../scripts/print-kit/render/page';
 import { TILE_NAME_FONT_MM, boardSheets, overlapGuides, tileUsableWidthMm } from '../scripts/print-kit/render/board';
+import { deedCardHtml, deedSheets } from '../scripts/print-kit/render/deeds';
+import { cardSheets } from '../scripts/print-kit/render/cards';
 import { BOARD } from '../src/data/board';
 import { calcMortgageExemption, calcPropertyRent } from '../src/logic/rent';
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, cardWeight } from '../src/data/cards';
@@ -172,5 +174,88 @@ describe('print kit board', () => {
     for (const square of BOARD) {
       expect(widthMm(square.name), square.name).toBeLessThanOrEqual(usable * 2); // 2行まで許容
     }
+  });
+});
+
+describe('print kit deeds and cards', () => {
+  it('lays the twenty-eight deeds over four sheets', () => {
+    expect(deedSheets()).toHaveLength(4);
+  });
+
+  // HTML全体への toContain では「4」のような数字が盤のどこにでも当たり、何も検証できない。
+  // 1枚ぶんを取り出して、6段が順番どおり並んでいることを確かめる。
+  it('prints the six rent tiers in order, in both columns, on each deed', () => {
+    const read = (card: string, col: 'solo' | 'monopoly') =>
+      [...card.matchAll(new RegExp(`data-rent="${col}-(\\d)"[^>]*>([^<]*)<`, 'g'))]
+        .map((m) => Number(m[2].replace(/[^0-9]/g, '')));
+    for (const deed of buildDeeds().filter((d) => d.kind === 'property')) {
+      const card = deedCardHtml(deed);
+      expect(read(card, 'solo'), deed.name).toEqual(deed.rentSolo);
+      expect(read(card, 'monopoly'), deed.name).toEqual(deed.rentMonopoly);
+    }
+  });
+
+  it('numbers the tiers 0 to 5 in document order', () => {
+    const deed = buildDeeds().find((d) => d.kind === 'property')!;
+    const card = deedCardHtml(deed);
+    for (const col of ['solo', 'monopoly']) {
+      const tiers = [...card.matchAll(new RegExp(`data-rent="${col}-(\\d)"`, 'g'))].map((m) => Number(m[1]));
+      expect(tiers).toEqual([0, 1, 2, 3, 4, 5]);
+    }
+  });
+
+  it('prints the purchase, mortgage, repayment and build figures on each deed', () => {
+    for (const deed of buildDeeds()) {
+      const card = deedCardHtml(deed);
+      expect(card, deed.name).toContain(deed.name);
+      expect(card, deed.name).toMatch(new RegExp(`抵当[^0-9]{0,8}${deed.mortgage}\\b`));
+      expect(card, deed.name).toMatch(new RegExp(`返済[^0-9]{0,8}${deed.repay}\\b`));
+      expect(card, deed.name).toMatch(new RegExp(`購入[^0-9]{0,8}${deed.price}\\b`));
+      if (deed.kind === 'property') {
+        expect(card, deed.name).toMatch(new RegExp(`改装[^0-9]{0,12}${deed.buildCost}\\b`));
+      }
+    }
+  });
+
+  it('prints the convenience ladder and the utility rule on their own deeds', () => {
+    const deeds = buildDeeds();
+    const conv = deedCardHtml(deeds.find((d) => d.kind === 'convenience')!);
+    for (const n of [3, 6, 9, 12]) expect(conv).toMatch(new RegExp(`>${n}\\b`));
+    const util = deeds.find((d) => d.kind === 'utility')!;
+    expect(deedCardHtml(util)).toContain(util.utilityNote);
+  });
+
+  it('places all twenty-eight deeds across the sheets', () => {
+    const html = deedSheets().map((s) => s.html).join('');
+    for (const deed of buildDeeds()) expect(html).toContain(deed.name);
+  });
+
+  it('lays seventy cards over five sheets and keeps every card text', () => {
+    const sheets = cardSheets();
+    expect(sheets).toHaveLength(5);
+    const html = sheets.map((s) => s.html).join('');
+    for (const card of CHANCE_CARDS) {
+      expect(html).toContain(card.name);
+      expect(html).toContain(card.description);
+    }
+  });
+
+  it('keeps 一気飲み under its app name', () => {
+    expect(cardSheets().map((s) => s.html).join('')).toContain('一気飲み');
+  });
+
+  it('fills each sheet to the grid capacity and sizes pieces from layout.ts', () => {
+    const count = (html: string, cls: string) => html.split(`class="${cls}"`).length - 1;
+    const deedGrid = gridFor(DEED_MM.widthMm, DEED_MM.heightMm);
+    expect(deedSheets().map((s) => count(s.html, 'deed'))).toEqual(imposeCounts(28, deedGrid.perSheet));
+    const cardGrid = gridFor(CARD_MM.widthMm, CARD_MM.heightMm);
+    expect(cardSheets().map((s) => count(s.html, 'pcard'))).toEqual(imposeCounts(70, cardGrid.perSheet));
+    expect(deedSheets()[0].html).toContain(`${DEED_MM.widthMm}mm`);
+    expect(cardSheets()[0].html).toContain(`${CARD_MM.widthMm}mm`);
+  });
+
+  it('draws a cut line on every piece', () => {
+    expect(deedSheets()[0].html).toMatch(/dashed/);
+    expect(cardSheets()[0].html).toMatch(/dashed/);
   });
 });
