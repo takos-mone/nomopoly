@@ -15,7 +15,9 @@
 - 対象は**飲もポリー版のみ**。`#brand` 別名を使わず `src/brands/nomopoly.ts` を直接importする
 - **新しい依存を追加しない。** vite・@playwright/test・vitest は既に `devDependencies` にある
 - A4は 210×297mm、余白5mmとして**有効面200×287mm**。フチなし印刷と両面印刷に依存しない
-- 盤は **390mm角**。通常マス **31.55mm幅×53.01mm奥行**、角マス **53.01mm角**(`2×53.01+9×31.55=390.00`)
+- 盤は **390mm角**。角マスは通常マスの奥行と同じ正方形で、**通常マスの幅に対する比は1.68**。
+  マスの寸法は丸めた値を焼き込まず、`390 / (2×1.68 + 9)` から導出する
+  (通常マス 31.5534mm幅 × 53.0097mm奥行、角マス 53.0097mm角。表示上は31.55 / 53.01)
 - 1シートあたりの作画域は **195mm**、重ね代 **5mm**
 - 権利書 **56×86mm**、チャンス・共同基金 **44×68mm**
 - 成長率は **`"normal"`(公比1.35)** に固定。`RENT_BASE_RATE=0.3`、独占倍率 `1.5`
@@ -180,7 +182,13 @@ git commit -m "feat(print-kit): derive deed and deck data from the game rules"
 - Produces:
   ```ts
   export const SHEET = { widthMm: 210, heightMm: 297, marginMm: 5 } as const;
-  export const BOARD_MM = { sideMm: 390, tileWidthMm: 31.55, tileDepthMm: 53.01, cornerMm: 53.01 } as const;
+  export const BOARD_SIDE_MM = 390;
+  /** 角マスの一辺 ÷ 通常マスの幅。実物の盤のおよその比 */
+  export const CORNER_RATIO = 1.68;
+  /** 丸めた値を焼き込まない。11トラックの合計が BOARD_SIDE_MM に厳密に一致する */
+  export const BOARD_MM: {
+    sideMm: number; tileWidthMm: number; tileDepthMm: number; cornerMm: number;
+  };
   export const OVERLAP_MM = 5;
   export const DEED_MM = { widthMm: 56, heightMm: 86 } as const;
   export const CARD_MM = { widthMm: 44, heightMm: 68 } as const;
@@ -200,7 +208,16 @@ import { BOARD_MM, DEED_MM, CARD_MM, OVERLAP_MM, boardQuadrants, gridFor, impose
 describe('print kit layout', () => {
   it('makes the eleven tracks add up to the board side exactly', () => {
     const { sideMm, tileWidthMm, cornerMm } = BOARD_MM;
-    expect(+(2 * cornerMm + 9 * tileWidthMm).toFixed(2)).toBe(sideMm);
+    expect(2 * cornerMm + 9 * tileWidthMm).toBeCloseTo(sideMm, 6);
+  });
+
+  it('derives the tile size instead of baking in a rounded one', () => {
+    // 31.55 と 53.01 をそのまま定数にすると合計が 389.97 になり、
+    // 盤の継ぎ目に 0.03mm のずれが残る
+    expect(BOARD_MM.tileWidthMm).not.toBe(31.55);
+    expect(BOARD_MM.cornerMm).not.toBe(53.01);
+    expect(+BOARD_MM.tileWidthMm.toFixed(2)).toBe(31.55);
+    expect(+BOARD_MM.cornerMm.toFixed(2)).toBe(53.01);
   });
 
   it('splits the board into four quadrants that each fit A4 with an overlap', () => {
