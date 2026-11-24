@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState, gameReducer } from '../src/state/gameReducer';
 import { buildDeck, buildDeeds } from '../scripts/print-kit/data';
+import { BOARD_MM, DEED_MM, CARD_MM, OVERLAP_MM, boardQuadrants, gridFor, imposeCounts } from '../scripts/print-kit/layout';
 import { BOARD } from '../src/data/board';
 import { calcMortgageExemption, calcPropertyRent } from '../src/logic/rent';
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, cardWeight } from '../src/data/cards';
@@ -68,5 +69,43 @@ describe('print kit data', () => {
 
   it('keeps every square name from the board unchanged', () => {
     for (const deed of buildDeeds()) expect(deed.name).toBe(BOARD[deed.squareId].name);
+  });
+});
+
+describe('print kit layout', () => {
+  it('makes the eleven tracks add up to the board side exactly', () => {
+    const { sideMm, tileWidthMm, cornerMm } = BOARD_MM;
+    expect(2 * cornerMm + 9 * tileWidthMm).toBeCloseTo(sideMm, 6);
+  });
+
+  it('derives the tile size instead of baking in a rounded one', () => {
+    // 31.55 と 53.01 をそのまま定数にすると合計が 389.97 になり、
+    // 盤の継ぎ目に 0.03mm のずれが残る
+    expect(BOARD_MM.tileWidthMm).not.toBe(31.55);
+    expect(BOARD_MM.cornerMm).not.toBe(53.01);
+    expect(+BOARD_MM.tileWidthMm.toFixed(2)).toBe(31.55);
+    expect(+BOARD_MM.cornerMm.toFixed(2)).toBe(53.01);
+  });
+
+  it('splits the board into four quadrants that each fit A4 with an overlap', () => {
+    const quads = boardQuadrants();
+    expect(quads).toHaveLength(4);
+    for (const q of quads) {
+      expect(q.sizeMm).toBe(BOARD_MM.sideMm / 2);
+      expect(q.sizeMm + OVERLAP_MM).toBeLessThanOrEqual(210 - 2 * 5);
+    }
+    expect(quads.map((q) => [q.xMm, q.yMm])).toEqual([[0, 0], [195, 0], [0, 195], [195, 195]]);
+  });
+
+  it('fits nine deeds and sixteen cards per sheet', () => {
+    expect(gridFor(DEED_MM.widthMm, DEED_MM.heightMm)).toEqual({ cols: 3, rows: 3, perSheet: 9 });
+    expect(gridFor(CARD_MM.widthMm, CARD_MM.heightMm)).toEqual({ cols: 4, rows: 4, perSheet: 16 });
+  });
+
+  it('keeps the short last sheet instead of dropping it', () => {
+    expect(imposeCounts(28, 9)).toEqual([9, 9, 9, 1]);
+    expect(imposeCounts(70, 16)).toEqual([16, 16, 16, 16, 6]);
+    expect(imposeCounts(0, 9)).toEqual([]);
+    expect(imposeCounts(9, 9)).toEqual([9]);
   });
 });
