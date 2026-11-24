@@ -11,6 +11,7 @@ import {
   calcBuildCost,
   calcMortgageExemption,
   calcPropertyRent,
+  calcUtilityRent,
 } from "../../src/logic/rent";
 import { isOwnable } from "../../src/types";
 
@@ -39,12 +40,22 @@ export interface PrintCard {
   copyTotal: number;
 }
 
-const UTILITY_NOTE =
-  "サイコロを1個振り、出た目のunit飲む(タクシー会社と送迎バス会社の2社とも同じ所有者なら×2)";
+/**
+ * 抵当の返済率。アプリ側(gameReducer の MORTGAGE_FOR_DRINK)にも同じ 1.1 があるが、
+ * ルールファイル保護のため共有できない。ドリフトは tests/print-kit.test.ts が
+ * reducer を実際に動かして捕まえる。
+ */
+const REPAY_RATE = 1.1;
 
-/** 抵当を解除するときの返済額。アプリ側(gameReducer)の式と同じく免除権の1.1倍を切り上げる */
 function calcRepay(mortgage: number): number {
-  return Math.ceil(mortgage * 1.1);
+  return Math.ceil(mortgage * REPAY_RATE);
+}
+
+/** 会社名はBOARD、倍率は calcUtilityRent(2社所有時と1社所有時の比)から取る。出目は1つだけ取る構造なのでサイコロは1個 */
+function buildUtilityNote(): string {
+  const names = BOARD.filter((sq) => sq.type === "utility").map((sq) => sq.name);
+  const multiplier = calcUtilityRent(names.length, 1) / calcUtilityRent(1, 1);
+  return `サイコロを1個振り、出た目のunit飲む(${names.join("と")}の${names.length}社とも同じ所有者なら×${multiplier})`;
 }
 
 function levels(rentAt: (level: number) => number): number[] {
@@ -83,7 +94,7 @@ export function buildDeeds(): Deed[] {
       rentSolo: null,
       rentMonopoly: null,
       convenienceRent: sq.type === "convenience" ? Object.values(CONVENIENCE_RENT_BY_COUNT) : null,
-      utilityNote: sq.type === "utility" ? UTILITY_NOTE : null,
+      utilityNote: sq.type === "utility" ? buildUtilityNote() : null,
     };
   });
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createInitialState, gameReducer } from '../src/state/gameReducer';
 import { buildDeck, buildDeeds } from '../scripts/print-kit/data';
 import { BOARD } from '../src/data/board';
 import { calcMortgageExemption, calcPropertyRent } from '../src/logic/rent';
@@ -29,9 +30,21 @@ describe('print kit data', () => {
     expect(find(1).repay).toBe(3);
     expect(find(39).mortgage).toBe(13); // 価格27
     expect(find(39).repay).toBe(15);
-    for (const deed of deeds) {
-      expect(deed.mortgage).toBe(calcMortgageExemption(deed.price));
-      expect(deed.repay).toBe(Math.ceil(deed.mortgage * 1.1));
+    for (const deed of deeds) expect(deed.mortgage).toBe(calcMortgageExemption(deed.price));
+  });
+
+  it('prints the repayment the app actually charges (catches drift in the reducer)', () => {
+    for (const deed of buildDeeds()) {
+      let state = gameReducer(createInitialState(), { type: 'START_GAME', names: ['あき', 'はる'], eliminationThreshold: 200 });
+      state = gameReducer(state, { type: 'ROLL_DICE', dice: [2, 2] });
+      for (let i = 0; i < 30 && state.notices.length; i++) state = gameReducer(state, { type: 'DISMISS_NOTICE' });
+      expect(state.pendingDrink).not.toBeNull();
+      state = { ...state, ownership: { ...state.ownership, [deed.squareId]: state.pendingDrink!.playerId } };
+      state = gameReducer(state, { type: 'MORTGAGE_FOR_DRINK', squareId: deed.squareId });
+      expect(state.mortgages[deed.squareId]).toBeDefined();
+      state = { ...state, pendingDrink: null, pendingChoice: null, pendingTrade: null };
+      state = gameReducer(state, { type: 'REPAY_MORTGAGE', squareId: deed.squareId });
+      expect(state.pendingDrink?.amount, deed.name).toBe(deed.repay);
     }
   });
 
@@ -50,6 +63,7 @@ describe('print kit data', () => {
     const deeds = buildDeeds();
     expect(deeds.find((d) => d.squareId === 5)!.convenienceRent).toEqual([3, 6, 9, 12]);
     expect(deeds.find((d) => d.squareId === 12)!.utilityNote).toContain('サイコロ');
+    expect(deeds.find((d) => d.squareId === 12)!.utilityNote).toContain('×2');
   });
 
   it('keeps every square name from the board unchanged', () => {
