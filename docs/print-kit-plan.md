@@ -375,12 +375,18 @@ git commit -m "feat(print-kit): render the board across four A4 sheets"
 
 **Interfaces:**
 - Consumes: Task 1 の `buildDeeds` / `buildDeck`、Task 2 の `DEED_MM` / `CARD_MM` / `gridFor` / `imposeCounts`、Task 3 の `Sheet` / `pageDocument`
-- Produces: `export function deedSheets(): Sheet[]` / `export function cardSheets(): Sheet[]`
+- Produces — `render/deeds.ts`:
+  ```ts
+  /** 権利書1枚ぶんのHTML。飲み代の各段は data-rent="solo-<級>" / "monopoly-<級>" を持つ */
+  export function deedCardHtml(deed: Deed): string
+  export function deedSheets(): Sheet[]   // 長さ4
+  ```
+- Produces — `render/cards.ts`: `export function cardSheets(): Sheet[]`（長さ5）
 
 - [ ] **Step 1: Write the failing test**
 
 ```ts
-import { deedSheets } from '../scripts/print-kit/render/deeds';
+import { deedCardHtml, deedSheets } from '../scripts/print-kit/render/deeds';
 import { cardSheets } from '../scripts/print-kit/render/cards';
 import { buildDeeds } from '../scripts/print-kit/data';
 import { CHANCE_CARDS } from '../src/data/cards';
@@ -390,15 +396,43 @@ describe('print kit deeds and cards', () => {
     expect(deedSheets()).toHaveLength(4);
   });
 
-  it('prints both rent columns and both mortgage figures on every deed', () => {
-    const html = deedSheets().map((s) => s.html).join('');
+  // HTML全体への toContain では「4」のような数字が盤のどこにでも当たり、何も検証できない。
+  // 1枚ぶんを取り出して、6段が順番どおり並んでいることを確かめる。
+  it('prints the six rent tiers in order, in both columns, on each deed', () => {
+    const read = (card: string, col: 'solo' | 'monopoly') =>
+      [...card.matchAll(new RegExp(`data-rent="${col}-(\\d)"[^>]*>([^<]*)<`, 'g'))]
+        .map((m) => Number(m[2].replace(/[^0-9]/g, '')));
     for (const deed of buildDeeds().filter((d) => d.kind === 'property')) {
-      for (const n of [...deed.rentSolo!, ...deed.rentMonopoly!]) expect(html).toContain(String(n));
-      expect(html).toContain(deed.name);
+      const card = deedCardHtml(deed);
+      expect(read(card, 'solo'), deed.name).toEqual(deed.rentSolo);
+      expect(read(card, 'monopoly'), deed.name).toEqual(deed.rentMonopoly);
     }
-    expect(html).toContain('返済');
-    expect(html).toContain('抵当');
-    expect(html).toContain('改装');
+  });
+
+  it('prints the purchase, mortgage, repayment and build figures on each deed', () => {
+    for (const deed of buildDeeds()) {
+      const card = deedCardHtml(deed);
+      expect(card, deed.name).toContain(deed.name);
+      expect(card, deed.name).toMatch(new RegExp(`抵当[^0-9]{0,8}${deed.mortgage}\\b`));
+      expect(card, deed.name).toMatch(new RegExp(`返済[^0-9]{0,8}${deed.repay}\\b`));
+      expect(card, deed.name).toMatch(new RegExp(`購入[^0-9]{0,8}${deed.price}\\b`));
+      if (deed.kind === 'property') {
+        expect(card, deed.name).toMatch(new RegExp(`改装[^0-9]{0,12}${deed.buildCost}\\b`));
+      }
+    }
+  });
+
+  it('prints the convenience ladder and the utility rule on their own deeds', () => {
+    const deeds = buildDeeds();
+    const conv = deedCardHtml(deeds.find((d) => d.kind === 'convenience')!);
+    for (const n of [3, 6, 9, 12]) expect(conv).toMatch(new RegExp(`>${n}\\b`));
+    const util = deeds.find((d) => d.kind === 'utility')!;
+    expect(deedCardHtml(util)).toContain(util.utilityNote);
+  });
+
+  it('places all twenty-eight deeds across the sheets', () => {
+    const html = deedSheets().map((s) => s.html).join('');
+    for (const deed of buildDeeds()) expect(html).toContain(deed.name);
   });
 
   it('lays seventy cards over five sheets and keeps every card text', () => {
