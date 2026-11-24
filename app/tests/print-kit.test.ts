@@ -3,7 +3,7 @@ import { createInitialState, gameReducer } from '../src/state/gameReducer';
 import { buildDeck, buildDeeds } from '../scripts/print-kit/data';
 import { BOARD_MM, DEED_MM, CARD_MM, OVERLAP_MM, boardQuadrants, gridFor, imposeCounts } from '../scripts/print-kit/layout';
 import { pageDocument } from '../scripts/print-kit/render/page';
-import { TILE_NAME_FONT_MM, boardSheets, tileUsableWidthMm } from '../scripts/print-kit/render/board';
+import { TILE_NAME_FONT_MM, boardSheets, overlapGuides, tileUsableWidthMm } from '../scripts/print-kit/render/board';
 import { BOARD } from '../src/data/board';
 import { calcMortgageExemption, calcPropertyRent } from '../src/logic/rent';
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, cardWeight } from '../src/data/cards';
@@ -129,6 +129,28 @@ describe('print kit board', () => {
       'board-1-tl', 'board-2-tr', 'board-3-bl', 'board-4-br',
     ]);
     for (const s of sheets) expect(s.html).toContain('data-overlap');
+  });
+
+  it('draws each overlap strip on the shared side with the cut line on its inner edge', () => {
+    const quads = boardQuadrants();
+    const sheets = boardSheets();
+    const expected = [
+      { x: [BOARD_MM.sideMm / 2, 'left'], y: [BOARD_MM.sideMm / 2, 'top'] },
+      { x: [0, 'right'], y: [BOARD_MM.sideMm / 2, 'top'] },
+      { x: [BOARD_MM.sideMm / 2, 'left'], y: [0, 'bottom'] },
+      { x: [0, 'right'], y: [0, 'bottom'] },
+    ];
+    quads.forEach((q, i) => {
+      const g = overlapGuides(q);
+      expect([g.x.offsetMm, g.x.cutEdge], sheets[i].name).toEqual(expected[i].x);
+      expect([g.y.offsetMm, g.y.cutEdge], sheets[i].name).toEqual(expected[i].y);
+      // 実際のHTMLにも同じ位置・同じ辺で出ている
+      const html = sheets[i].html;
+      expect(html).toMatch(new RegExp(`class="overlap v cut-${g.x.cutEdge}" data-overlap="x" style="left:${+g.x.offsetMm.toFixed(3)}mm`));
+      expect(html).toMatch(new RegExp(`class="overlap h cut-${g.y.cutEdge}" data-overlap="y" style="top:${+g.y.offsetMm.toFixed(3)}mm`));
+      expect(html).toContain('切り落とす');
+      expect(html).not.toContain('のりしろ');
+    });
   });
 
   it('prints all forty square names across the four sheets', () => {

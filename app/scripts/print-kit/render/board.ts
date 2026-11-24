@@ -6,7 +6,7 @@ import { BOARD, COLOR_GROUP_HEX } from "../../../src/data/board";
 import { brand } from "../../../src/brands/nomopoly";
 import { squareGridPosition } from "../../../src/logic/layout";
 import type { Square } from "../../../src/types";
-import { BOARD_MM, OVERLAP_MM, boardQuadrants } from "../layout";
+import { BOARD_MM, OVERLAP_MM, boardQuadrants, type BoardQuadrant } from "../layout";
 import { pageDocument, type Sheet } from "./page";
 
 /** 盤の地色(テンプレートの淡緑)。後続タスクもここを見る */
@@ -34,6 +34,8 @@ const esc = (s: string) =>
 /** 盤の内側へ向けるための回転角。下辺0、左列+90、上辺180、右列-90 */
 function rotationDeg(row: number, col: number): number {
   const last = 10;
+  // 角マスは2辺に属して向きが決まらない。4枚とも正立にして同じ向きで読めるようにする
+  if ((row === 0 || row === last) && (col === 0 || col === last)) return 0;
   if (row === last) return 0;
   if (col === 0) return 90;
   if (row === 0) return 180;
@@ -131,11 +133,31 @@ const BOARD_CSS = `
   border: 0.8mm solid #fff; outline: 0.8mm solid ${LOGO_RED}; font-family: Jost, sans-serif; font-weight: 700;
   letter-spacing: .08em; font-size: 14mm; line-height: 1; }
 .overlap { position: absolute; background: repeating-linear-gradient(45deg, rgba(0,0,0,.14) 0 0.6mm, transparent 0.6mm 1.6mm); }
-.overlap.v { border-left: 0.2mm dashed ${INK}; }
-.overlap.h { border-top: 0.2mm dashed ${INK}; }
-.overlap span { position: absolute; font-size: 2mm; font-weight: 700; white-space: nowrap; }
+.overlap.v.cut-left { border-left: 0.2mm dashed ${INK}; }
+.overlap.v.cut-right { border-right: 0.2mm dashed ${INK}; }
+.overlap.h.cut-top { border-top: 0.2mm dashed ${INK}; }
+.overlap.h.cut-bottom { border-bottom: 0.2mm dashed ${INK}; }
+.overlap span { position: absolute; font-size: 2mm; line-height: 1; font-weight: 700; white-space: nowrap; }
+.overlap.v span { writing-mode: vertical-rl; top: 1mm; left: 1.5mm; }
+.overlap.h span { left: 1mm; top: 1.5mm; }
 .caption { position: absolute; left: 0; font-size: 3mm; font-weight: 700; }
 `;
+
+export interface OverlapGuide {
+  /** 窓の左(縦帯)または上(横帯)から帯までの距離。帯は窓の端か、隣と共有する側の端に付く */
+  offsetMm: number;
+  /** 切り取り線を引く辺。帯の内側(残す絵柄との境)でなければならない */
+  cutEdge: "left" | "right" | "top" | "bottom";
+}
+
+/** 四分円ごとの重ね代の帯。帯は切り落とす側で、切り取り線は帯の内側の辺 */
+export function overlapGuides(q: BoardQuadrant): { x: OverlapGuide; y: OverlapGuide } {
+  return {
+    // 左列は帯が右端(offset=sizeMm)で線は帯の左辺、右列は帯が左端(0)で線は帯の右辺
+    x: q.col === 0 ? { offsetMm: q.sizeMm, cutEdge: "left" } : { offsetMm: 0, cutEdge: "right" },
+    y: q.row === 0 ? { offsetMm: q.sizeMm, cutEdge: "top" } : { offsetMm: 0, cutEdge: "bottom" },
+  };
+}
 
 /** 4枚の盤シート。各シートは自分の四分円 + 隣との重ね代(OVERLAP_MM)を見せる */
 export function boardSheets(): Sheet[] {
@@ -147,13 +169,12 @@ export function boardSheets(): Sheet[] {
     const originX = q.col === 1 ? q.xMm - OVERLAP_MM : q.xMm;
     const originY = q.row === 1 ? q.yMm - OVERLAP_MM : q.yMm;
     // 重ね代の帯は窓の中の、隣のシートと共有する側に描く
-    const stripX = q.col === 0 ? q.sizeMm : 0;
-    const stripY = q.row === 0 ? q.sizeMm : 0;
+    const g = overlapGuides(q);
     const guides =
-      `<div class="overlap v" data-overlap="x" style="left:${mm(stripX)};top:0;width:${mm(OVERLAP_MM)};height:${mm(windowMm)}">` +
-      `<span style="top:1mm;left:0.6mm">のりしろ</span></div>` +
-      `<div class="overlap h" data-overlap="y" style="top:${mm(stripY)};left:0;height:${mm(OVERLAP_MM)};width:${mm(windowMm)}">` +
-      `<span style="left:1mm;top:0.6mm">のりしろ</span></div>`;
+      `<div class="overlap v cut-${g.x.cutEdge}" data-overlap="x" style="left:${mm(g.x.offsetMm)};top:0;width:${mm(OVERLAP_MM)};height:${mm(windowMm)}">` +
+      `<span>切り落とす</span></div>` +
+      `<div class="overlap h cut-${g.y.cutEdge}" data-overlap="y" style="top:${mm(g.y.offsetMm)};left:0;height:${mm(OVERLAP_MM)};width:${mm(windowMm)}">` +
+      `<span>切り落とす</span></div>`;
     const body =
       `<div style="position:relative">` +
       `<div class="window" style="width:${mm(windowMm)};height:${mm(windowMm)}">` +
