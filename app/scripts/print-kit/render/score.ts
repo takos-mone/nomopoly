@@ -16,6 +16,7 @@ const GRID_ROWS = DEFAULT_ELIMINATION_THRESHOLD / GRID_COLS;
 const SCALE_MM = 8;
 const CAPTION_MM = 6;
 
+if (!Number.isInteger(BLOCK_ROWS)) throw new Error("プレイヤー数が列数で割り切れない");
 if (!Number.isInteger(GRID_ROWS)) throw new Error("脱落ラインが格子の列数で割り切れない");
 
 function gridHtml(): string {

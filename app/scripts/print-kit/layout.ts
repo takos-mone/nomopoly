@@ -34,6 +34,9 @@ export function boardQuadrants(): BoardQuadrant[] {
 
 /** n個を1シートcols×rowsで並べたときの、シートごとの個数 */
 export function imposeCounts(total: number, perSheet: number): number[] {
+  if (!Number.isInteger(perSheet) || perSheet <= 0) {
+    throw new RangeError(`perSheet must be a positive integer (got ${perSheet})`);
+  }
   const counts: number[] = [];
   for (let left = total; left > 0; left -= perSheet) counts.push(Math.min(left, perSheet));
   return counts;

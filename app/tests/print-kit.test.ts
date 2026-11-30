@@ -431,4 +431,9 @@ describe('print kit rulebook and assets', () => {
     expect(names).toHaveLength(19);
     expect(names.slice(-3)).toEqual(['score', 'rulebook-1', 'rulebook-2']);
   });
+
+  it('rejects non-positive perSheet in imposeCounts instead of looping forever', () => {
+    expect(() => imposeCounts(10, 0)).toThrow(RangeError);
+    expect(() => imposeCounts(10, -1)).toThrow(RangeError);
+  });
 });

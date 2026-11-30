@@ -11,6 +11,8 @@ node_modules
 dist
 dist-single
 dist-ssr
+dist-print
+print-assets
 *.local
 
 # Editor directories and files
