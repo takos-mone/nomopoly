@@ -12,6 +12,12 @@ import { DEFAULT_ELIMINATION_THRESHOLD } from '../src/logic/elimination';
 import { BOARD } from '../src/data/board';
 import { calcMortgageExemption, calcPropertyRent } from '../src/logic/rent';
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, cardWeight } from '../src/data/cards';
+import { rulebookSheets } from '../scripts/print-kit/render/rulebook';
+import { MissingAssetError, requireAsset } from '../scripts/print-kit/assets';
+import { allSheets } from '../scripts/print-kit';
+import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 describe('print kit data', () => {
   it('builds one deed per ownable square', () => {
@@ -325,5 +331,104 @@ describe('print kit parts and score sheet', () => {
     expect(pageDocument('', '', 'landscape')).toMatch(/@page\s*\{\s*size:\s*297mm 210mm/);
     expect(scoreSheet().html).toMatch(/@page\s*\{\s*size:\s*297mm 210mm/);
     for (const s of partSheets()) expect(s.html).toMatch(/@page\s*\{\s*size:\s*210mm 297mm/);
+  });
+});
+
+describe('print kit rulebook and assets', () => {
+  const sheets = rulebookSheets();
+  /** data-box="name" の要素の中身。箱は入れ子にしない */
+  const box = (html: string, name: string): string => {
+    const m = html.match(new RegExp(`<section data-box="${name}"[^>]*>([\\s\\S]*?)</section>`));
+    expect(m, name).not.toBeNull();
+    return m![1];
+  };
+  const sectionText = (name: string): string =>
+    box(sheets.map((s) => s.html).join(''), name).replace(/<[^>]+>/g, '');
+
+  it('is two A4 portrait sheets named rulebook-1 and rulebook-2', () => {
+    expect(sheets.map((s) => s.name)).toEqual(['rulebook-1', 'rulebook-2']);
+    for (const s of sheets) expect(s.html).toMatch(/@page\s*\{\s*size:\s*210mm 297mm/);
+  });
+
+  it('prints the drinking-safety promises and the card-name caveat', () => {
+    const html = rulebookSheets().map((s) => s.html).join('');
+    for (const promise of ['一気飲みをしない', '飲めない人に飲ませない', 'ノンアル', '運転']) {
+      expect(html).toContain(promise);
+    }
+    expect(html).toContain('20歳');
+    expect(html).toMatch(/カード名は演出/);
+  });
+
+  it('keeps the promises and the caveat in one box, caveat directly under the list', () => {
+    const promises = box(sheets[0].html, 'promises');
+    for (const promise of ['20歳', '一気飲みをしない', '飲めない人に飲ませない', 'ノンアル', '運転しない']) {
+      expect(promises, promise).toContain(promise);
+    }
+    const lastPromise = promises.lastIndexOf('</li>');
+    const caveat = promises.indexOf('data-caveat');
+    expect(lastPromise).toBeGreaterThan(-1);
+    expect(caveat).toBeGreaterThan(lastPromise);
+    const caveatText = promises.slice(caveat).replace(/<[^>]+>/g, '');
+    expect(caveatText).toContain('カード名は演出であって、実際に一気飲みはしません');
+    // 約束ごとの箱以外には置かない(離れた場所で言い直させない)
+    expect(sheets[1].html).not.toContain('data-caveat');
+  });
+
+  it('explains how to play and how each drink-cost mechanism works', () => {
+    expect(sectionText('flow')).toContain('サイコロ');
+    expect(sectionText('flow')).toContain('GO');
+    const cost = sectionText('drink-cost');
+    for (const word of ['権利書', '早見表', '免除権', '先送り']) expect(cost, word).toContain(word);
+    expect(sectionText('build')).toContain('改装');
+    expect(sectionText('mortgage')).toContain('抵当');
+    expect(sectionText('negotiate')).toContain('交渉');
+    const out = sectionText('elimination');
+    for (const word of ['脱落', '順位', String(DEFAULT_ELIMINATION_THRESHOLD)]) expect(out, word).toContain(word);
+  });
+
+  it('spells out every way the paper version differs from the app', () => {
+    const diffs = sectionText('differences');
+    for (const [diff, hint] of [
+      ['ふつう', '成長率'],
+      ['捨て札', '切り直'],
+      ['店名', '省略'],
+      ['終了条件', '最初の脱落'],
+    ]) {
+      expect(diffs, diff).toContain(diff);
+      expect(diffs, hint).toContain(hint);
+    }
+    expect(diffs).toContain('最後の1人');
+    expect(diffs).toContain('枚数');
+  });
+
+  it('never reaches the public edition through the #brand alias', () => {
+    const dir = 'scripts/print-kit';
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+    for (const file of walk(dir)) {
+      const source = readFileSync(file, 'utf8');
+      expect(source, file).not.toContain('#brand');
+      expect(source, file).not.toContain('hashigoroku');
+    }
+  });
+
+  it('fails loudly when a required asset is missing, naming the path it searched', () => {
+    const root = mkdtempSync(join(tmpdir(), 'printkit-'));
+    expect(() => requireAsset('corners/go.svg', root)).toThrow(MissingAssetError);
+    expect(() => requireAsset('corners/go.svg', root)).toThrow(join(root, 'corners/go.svg'));
+    writeFileSync(join(root, 'present.svg'), '<svg/>');
+    expect(requireAsset('present.svg', root)).toBe(join(root, 'present.svg'));
+  });
+
+  it('defaults the asset root to app/print-assets', () => {
+    expect(() => requireAsset('definitely-not-here.svg')).toThrow(/print-assets/);
+  });
+
+  it('collects every sheet in printing order', () => {
+    const names = allSheets().map((s) => s.name);
+    expect(names.slice(0, 4)).toEqual(['board-1-tl', 'board-2-tr', 'board-3-bl', 'board-4-br']);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toHaveLength(19);
+    expect(names.slice(-3)).toEqual(['score', 'rulebook-1', 'rulebook-2']);
   });
 });
