@@ -359,13 +359,13 @@ describe('print kit rulebook and assets', () => {
     expect(flow).toContain('GO');
     expect(flow).toContain(String(INITIAL_EXEMPTION_UNITS));
     const cost = sectionText('drink-cost');
-    for (const word of ['権利書', '早見表', '免除権', '初回購入', '改装']) expect(cost, word).toContain(word);
+    for (const word of ['権利書', '早見表', '免除権', '初回購入', '改装', '次の自分のターン', '飲みきる']) expect(cost, word).toContain(word);
     expect(cost).toContain('先送り');
     expect(sectionText('build')).toContain('免除権');
     expect(sectionText('mortgage')).toContain('抵当');
     expect(sectionText('negotiate')).toContain('交渉');
     const out = sectionText('elimination');
-    for (const word of ['0 unit', '終了', '負け', '順位']) expect(out, word).toContain(word);
+    for (const word of ['0 unit', '次の自分のターン', '飲みきれない', '終了', '負け', '順位']) expect(out, word).toContain(word);
   });
 
   it('spells out every way the paper version differs from the app', () => {
