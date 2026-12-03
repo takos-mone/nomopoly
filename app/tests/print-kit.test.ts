@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState, gameReducer } from '../src/state/gameReducer';
-import { buildDeck, buildDeeds } from '../scripts/print-kit/data';
-import { BOARD_MM, DEED_MM, CARD_MM, OVERLAP_MM, boardQuadrants, gridFor, imposeCounts } from '../scripts/print-kit/layout';
+import { PAPER_CARD_OVERRIDES, buildDeck, buildDeeds, paperCardWeight } from '../scripts/print-kit/data';
+import { BOARD_MM, CHIP_MM, DEED_MM, CARD_MM, OVERLAP_MM, boardQuadrants, gridFor, imposeCounts } from '../scripts/print-kit/layout';
 import { pageDocument } from '../scripts/print-kit/render/page';
 import { TILE_NAME_FONT_MM, boardSheets, overlapGuides, tileUsableWidthMm } from '../scripts/print-kit/render/board';
 import { deedCardHtml, deedSheets } from '../scripts/print-kit/render/deeds';
 import { cardSheets } from '../scripts/print-kit/render/cards';
-import { partSheets } from '../scripts/print-kit/render/parts';
-import { scoreSheet } from '../scripts/print-kit/render/score';
-import { DEFAULT_ELIMINATION_THRESHOLD } from '../src/logic/elimination';
+import { CHIPS, partSheets } from '../scripts/print-kit/render/parts';
 import { BOARD } from '../src/data/board';
 import { calcMortgageExemption, calcPropertyRent } from '../src/logic/rent';
-import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, cardWeight } from '../src/data/cards';
-import { rulebookSheets } from '../scripts/print-kit/render/rulebook';
+import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS } from '../src/data/cards';
+import { INITIAL_EXEMPTION_UNITS, rulebookSheets } from '../scripts/print-kit/render/rulebook';
 import { MissingAssetError, requireAsset } from '../scripts/print-kit/assets';
 import { allSheets } from '../scripts/print-kit';
 import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -62,14 +60,20 @@ describe('print kit data', () => {
     }
   });
 
-  it('expands each pile to its weight so the paper odds match the app', () => {
+  it('expands each pile to the paper deck weight and applies paper-edition overrides', () => {
     expect(buildDeck('chance')).toHaveLength(45);
     expect(buildDeck('communityChest')).toHaveLength(25);
     for (const card of CHANCE_CARDS) {
-      expect(buildDeck('chance').filter((c) => c.id === card.id)).toHaveLength(cardWeight(card));
+      expect(buildDeck('chance').filter((c) => c.id === card.id)).toHaveLength(paperCardWeight(card));
     }
     for (const card of COMMUNITY_CHEST_CARDS) {
-      expect(buildDeck('communityChest').filter((c) => c.id === card.id)).toHaveLength(cardWeight(card));
+      expect(buildDeck('communityChest').filter((c) => c.id === card.id)).toHaveLength(paperCardWeight(card));
+    }
+    for (const [id, ov] of Object.entries(PAPER_CARD_OVERRIDES)) {
+      if (ov.description) {
+        const all = [...buildDeck('chance'), ...buildDeck('communityChest')];
+        expect(all.find((c) => c.id === id)?.description).toBe(ov.description);
+      }
     }
   });
 
@@ -242,11 +246,11 @@ describe('print kit deeds and cards', () => {
     for (const deed of buildDeeds()) expect(html).toContain(deed.name);
   });
 
-  it('lays seventy cards over five sheets and keeps every card text', () => {
+  it('lays seventy cards over five sheets and keeps every paper card text', () => {
     const sheets = cardSheets();
     expect(sheets).toHaveLength(5);
     const html = sheets.map((s) => s.html).join('');
-    for (const card of CHANCE_CARDS) {
+    for (const card of [...buildDeck('chance'), ...buildDeck('communityChest')]) {
       expect(html).toContain(card.name);
       expect(html).toContain(card.description);
     }
@@ -279,57 +283,32 @@ describe('print kit deeds and cards', () => {
   });
 });
 
-describe('print kit parts and score sheet', () => {
-  it('prints the exemption chips, taxi tickets, level tiles and standees', () => {
+describe('print kit parts', () => {
+  it('prints rectangular exemption chips (with plenty for 10-unit starting hands), taxi tickets, level tiles and standees', () => {
     expect(partSheets()).toHaveLength(3);
     const html = partSheets().map((s) => s.html).join('');
     const count = (needle: string) => html.split(needle).length - 1;
-    expect(count('data-chip="1"')).toBe(40);
-    expect(count('data-chip="5"')).toBe(24);
-    expect(count('data-chip="10"')).toBe(12);
+    expect(count('data-chip="1"')).toBe(56);
+    expect(count('data-chip="5"')).toBe(32);
+    expect(count('data-chip="10"')).toBe(16);
+    const totalUnits = CHIPS.reduce((sum, c) => sum + c.value * c.count, 0);
+    expect(totalUnits).toBe(376);
+    expect(CHIP_MM.widthMm).not.toBe(CHIP_MM.heightMm);
+    expect(partSheets()[0].html).not.toMatch(/\.chip\s*\{[^}]*border-radius\s*:\s*50%/);
     expect(count('data-part="taxi"')).toBe(12);
     expect(count('data-part="level"')).toBe(40); // Lv.1〜Lv.4と最大の5種×8
     expect(count('data-part="standee"')).toBe(6);
   });
 
-  it('prints one on/off marker per player for each lasting card effect', () => {
+  it('omits status markers (handled by keeping lasting cards face-up)', () => {
     const html = partSheets().map((s) => s.html).join('');
-    const count = (needle: string) => html.split(needle).length - 1;
-    const LASTING = ['setIncomingMultiplier', 'setOutgoingMultiplier', 'setIncomingShield'];
-    const lastingCards = [...CHANCE_CARDS, ...COMMUNITY_CHEST_CARDS].filter((c) =>
-      c.effects.some((e) => LASTING.includes(e.kind)),
-    );
-    expect(lastingCards.length).toBeGreaterThan(0);
-    // 持続効果を持つカードが増えたら、対応するマーカーが無くてここで落ちる
-    for (const card of lastingCards) expect(count(`data-label="${card.name}"`), card.name).toBe(6);
-    // 休み中はカードではなく skipTurns の状態。カード由来の分とは別に明示する
-    expect(count('data-label="休み中"')).toBe(6);
-    expect(count('data-part="marker"')).toBe((lastingCards.length + 1) * 6);
-    expect(count('data-label=')).toBe(count('data-part="marker"'));
-  });
-
-  it('gives each of six players a 10x20 grid up to the elimination line', () => {
-    const { html } = scoreSheet();
-    expect(DEFAULT_ELIMINATION_THRESHOLD).toBe(200);
-    expect(html.split('data-tick').length - 1).toBe(6 * DEFAULT_ELIMINATION_THRESHOLD);
-    expect(html.split('data-player-row').length - 1).toBe(6);
-  });
-
-  it('leaves room to write deferred drinks and an exemption tally for every player', () => {
-    const rows = scoreSheet().html.split('data-player-row').slice(1);
-    expect(rows).toHaveLength(6);
-    for (const row of rows) {
-      expect(row.split('data-field="deferred"').length - 1).toBe(1);
-      expect(row.split('data-field="exemption"').length - 1).toBe(1);
-    }
-    expect(scoreSheet().html).toContain('先送り');
-    expect(scoreSheet().html).toContain('免除権');
+    expect(html).not.toContain('data-part="marker"');
+    expect(html).not.toContain('状態マーカー');
   });
 
   it('sets the page orientation through pageDocument, portrait by default', () => {
     expect(pageDocument('')).toMatch(/@page\s*\{\s*size:\s*210mm 297mm/);
     expect(pageDocument('', '', 'landscape')).toMatch(/@page\s*\{\s*size:\s*297mm 210mm/);
-    expect(scoreSheet().html).toMatch(/@page\s*\{\s*size:\s*297mm 210mm/);
     for (const s of partSheets()) expect(s.html).toMatch(/@page\s*\{\s*size:\s*210mm 297mm/);
   });
 });
@@ -374,30 +353,34 @@ describe('print kit rulebook and assets', () => {
     expect(sheets[1].html).not.toContain('data-caveat');
   });
 
-  it('explains how to play and how each drink-cost mechanism works', () => {
-    expect(sectionText('flow')).toContain('サイコロ');
-    expect(sectionText('flow')).toContain('GO');
+  it('explains how to play, initial exemptions, purchase/upgrade exemptions, and 0-exemption end condition', () => {
+    const flow = sectionText('flow');
+    expect(flow).toContain('サイコロ');
+    expect(flow).toContain('GO');
+    expect(flow).toContain(String(INITIAL_EXEMPTION_UNITS));
     const cost = sectionText('drink-cost');
-    for (const word of ['権利書', '早見表', '免除権', '先送り']) expect(cost, word).toContain(word);
-    expect(sectionText('build')).toContain('改装');
+    for (const word of ['権利書', '早見表', '免除権', '初回購入', '改装']) expect(cost, word).toContain(word);
+    expect(cost).toContain('先送り');
+    expect(sectionText('build')).toContain('免除権');
     expect(sectionText('mortgage')).toContain('抵当');
     expect(sectionText('negotiate')).toContain('交渉');
     const out = sectionText('elimination');
-    for (const word of ['脱落', '順位', String(DEFAULT_ELIMINATION_THRESHOLD)]) expect(out, word).toContain(word);
+    for (const word of ['0 unit', '終了', '負け', '順位']) expect(out, word).toContain(word);
   });
 
   it('spells out every way the paper version differs from the app', () => {
     const diffs = sectionText('differences');
     for (const [diff, hint] of [
+      ['初期免除権', String(INITIAL_EXEMPTION_UNITS)],
+      ['終了条件', '0 unit'],
       ['ふつう', '成長率'],
       ['捨て札', '切り直'],
       ['店名', '省略'],
-      ['終了条件', '最初の脱落'],
     ]) {
       expect(diffs, diff).toContain(diff);
       expect(diffs, hint).toContain(hint);
     }
-    expect(diffs).toContain('最後の1人');
+    expect(diffs).toContain('スコアシート');
     expect(diffs).toContain('枚数');
   });
 
@@ -428,8 +411,8 @@ describe('print kit rulebook and assets', () => {
     const names = allSheets().map((s) => s.name);
     expect(names.slice(0, 4)).toEqual(['board-1-tl', 'board-2-tr', 'board-3-bl', 'board-4-br']);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toHaveLength(19);
-    expect(names.slice(-3)).toEqual(['score', 'rulebook-1', 'rulebook-2']);
+    expect(names).toHaveLength(18);
+    expect(names.slice(-3)).toEqual(['parts-levels', 'rulebook-1', 'rulebook-2']);
   });
 
   it('rejects non-positive perSheet in imposeCounts instead of looping forever', () => {

@@ -13,29 +13,20 @@ describe('print kit output', () => {
     const expectedNames = allSheets().map((s) => `${s.name}.pdf`).sort();
     const actualFiles = readdirSync('dist-print').filter((f) => f.endsWith('.pdf')).sort();
     expect(actualFiles).toEqual(expectedNames);
-    expect(actualFiles).toHaveLength(19);
+    expect(actualFiles).toHaveLength(18);
 
     expect(existsSync('dist-print/board-1-tl.pdf')).toBe(true);
-    expect(existsSync('dist-print/score.pdf')).toBe(true);
+    expect(existsSync('dist-print/parts-chips.pdf')).toBe(true);
+    expect(existsSync('dist-print/rulebook-2.pdf')).toBe(true);
 
     const boardPdf = readFileSync('dist-print/board-1-tl.pdf', 'latin1');
     expect(boardPdf.startsWith('%PDF-')).toBe(true);
     // Chromium は使った書体をサブセット化して埋め込む。名前が出なければ豆腐になっている
     expect(boardPdf).toMatch(/ZenMaruGothic|Jost/);
 
-    // score.pdf は A4 横 (297x210mm)、board-1-tl.pdf は A4 縦 (210x297mm)
-    const parseMediaBox = (pdf: string) => {
-      const m = pdf.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
-      expect(m).not.toBeNull();
-      return { width: Number(m![1]), height: Number(m![2]) };
-    };
-    const boardBox = parseMediaBox(boardPdf);
-    expect(boardBox.height).toBeGreaterThan(boardBox.width);
-
-    const scorePdf = readFileSync('dist-print/score.pdf', 'latin1');
-    expect(scorePdf.startsWith('%PDF-')).toBe(true);
-    const scoreBox = parseMediaBox(scorePdf);
-    expect(scoreBox.width).toBeGreaterThan(scoreBox.height);
+    const m = boardPdf.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+    expect(m).not.toBeNull();
+    expect(Number(m![2])).toBeGreaterThan(Number(m![1]));
   }, 180_000);
 
   it('rejects sheets whose elements overflow the printable area or miss web fonts', async () => {

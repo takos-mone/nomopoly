@@ -4,7 +4,6 @@
  * 約束ごとの文言は src/components/AgeGate.tsx に揃える。
  */
 import { PLAYER_COLORS } from "../../../src/data/playerColors";
-import { DEFAULT_ELIMINATION_THRESHOLD } from "../../../src/logic/elimination";
 import { GO_PASS_EXEMPTION, MAX_SHOP_LEVEL, RENT_GROWTH_LABEL } from "../../../src/logic/rent";
 import { JAIL_ESCAPE_COST, JAIL_SKIP_TURNS, TAXI_OWNER_JAIL_TURNS } from "../../../src/state/gameReducer";
 import { SHEET } from "../layout";
@@ -12,23 +11,24 @@ import { pageDocument, type Sheet } from "./page";
 import { INK, esc } from "./util";
 
 const PLAYERS = PLAYER_COLORS.length;
+export const INITIAL_EXEMPTION_UNITS = 10;
 const ACCENT = "#c8172a";
 const INNER_HEIGHT_MM = SHEET.heightMm - 2 * SHEET.marginMm;
 
 const RULEBOOK_CSS = `
-.page { min-height: ${INNER_HEIGHT_MM}mm; display: flex; flex-direction: column; gap: 4mm; color: ${INK}; }
+.page { min-height: ${INNER_HEIGHT_MM}mm; display: flex; flex-direction: column; gap: 3.6mm; color: ${INK}; }
 h1 { margin: 0; font-family: "Yusei Magic", sans-serif; font-size: 9mm; line-height: 1.1; }
 h1 small { font-family: Jost, sans-serif; font-size: 3.2mm; letter-spacing: 0.3mm; margin-left: 3mm; color: #555; }
 h2 { margin: 0 0 1.2mm; font-size: 4.8mm; font-weight: 900; border-left: 1.6mm solid ${ACCENT}; padding-left: 2mm; }
-p, li { font-size: 3.7mm; line-height: 1.55; margin: 0; }
+p, li { font-size: 3.65mm; line-height: 1.52; margin: 0; }
 ul, ol { margin: 0; padding-left: 5mm; }
-li + li { margin-top: 0.8mm; }
+li + li { margin-top: 0.7mm; }
 section { flex: none; }
 .promises { border: 0.5mm solid ${ACCENT}; border-radius: 2mm; padding: 3mm 4mm; }
 .promises h2 { border-left-color: ${ACCENT}; color: ${ACCENT}; }
 .promises .lead { margin-bottom: 1.5mm; }
 .promises li strong { font-weight: 900; }
-.caveat { margin-top: 2mm; padding: 1.6mm 2.4mm; background: #fbe9ec; font-weight: 700; font-size: 3.7mm; }
+.caveat { margin-top: 2mm; padding: 1.6mm 2.4mm; background: #fbe9ec; font-weight: 700; font-size: 3.65mm; }
 .fill { flex: 1 1 auto; }
 .foot { font-size: 2.4mm; color: #666; text-align: right; }
 .diff li strong { font-weight: 900; }
@@ -66,8 +66,8 @@ function pageOne(): Sheet {
     "goal",
     "このゲームについて",
     para(
-      `飲み屋街の40マスを回るすごろくです。遊べるのは最大${PLAYERS}人。お金の代わりに「unit」(飲む量の単位)をやり取りします。` +
-        `累計${DEFAULT_ELIMINATION_THRESHOLD} unit(脱落ライン)に達した人から脱落し、飲まされ過ぎない人が上位になります。`,
+      `飲み屋街の40マスを回るすごろくです。遊べるのは最大${PLAYERS}人。開始時に各自が免除権チップ${INITIAL_EXEMPTION_UNITS} unitを受け取ります。` +
+        "自分の店を増やして免除権を集めつつ、手持ちの免除権が0 unitにならないよう立ち回ります。誰か1人の免除権が0になった時点で終了です。",
     ),
   );
 
@@ -75,16 +75,22 @@ function pageOne(): Sheet {
     "flow",
     "遊び方の流れ",
     `<ol>` +
-      plain("全員のコマをGOに置く。スコアシートに自分の名前を書く。順番を決める。") +
+      plain(
+        `全員のコマをGOに置き、各自に免除権チップ${INITIAL_EXEMPTION_UNITS} unit分(5を1枚・1を5枚)を配る。順番を決める。`,
+      ) +
       plain("自分の番: サイコロを2個振り、出た目の合計だけ時計回りに進む。") +
       plain(`GOを通る(ちょうど止まる)たびに、免除権チップ${GO_PASS_EXEMPTION} unit分をもらう。`) +
-      plain("持ち主のいない店に止まったら、買うか見送るかを決める。買うなら、価格と同じ量の飲み代が発生する。") +
-      plain("他の人の店に止まったら、権利書の早見表で飲み代を読み、その量を飲む。同じ量が、持ち主に免除権として入る。") +
-      plain("チャンス・共同基金のマスでは、その山から1枚引いて書いてあるとおりにする。引いたカードは捨て札にする。") +
-      plain("税のマス(深夜料金・高級店の会計)は、書いてある量を飲む。喫煙所とタクシー待機所への立ち寄りは何も起きない。") +
       plain(
-        `「終電を逃した」に止まるとタクシー待機所へ移り、${JAIL_SKIP_TURNS}ターン休み(タクシー会社の持ち主は${TAXI_OWNER_JAIL_TURNS}ターン)。` +
-          `${JAIL_ESCAPE_COST} unit飲むか、タクシーチケットを使うと、すぐ出られる。`,
+        "持ち主のいない店に止まったら、買うか見送るかを決める。買うなら価格と同じ量の飲み代が発生し、飲むか免除権で払う(序盤は免除権を残すため飲んで買うのが基本)。",
+      ) +
+      plain("他の人の店に止まったら、権利書の早見表で飲み代を読み、飲むか免除権等で払う。同じ量が持ち主に免除権として入る。") +
+      plain(
+        "チャンス・共同基金のマスでは、その山から1枚引いて書いてあるとおりにする。引いたカードは捨て札にする(効果が残るカードは使うまで手元に表で置く)。",
+      ) +
+      plain("税のマス(深夜料金・高級店の会計)は、書いてある量を払う。喫煙所とタクシー待機所への立ち寄りは何も起きない。") +
+      plain(
+        `「終電を逃した」に止まるとタクシー待機所へ移り、コマを横に倒して${JAIL_SKIP_TURNS}ターン休み(タクシー会社の持ち主は${TAXI_OWNER_JAIL_TURNS}ターン)。` +
+          `${JAIL_ESCAPE_COST} unit払うか、タクシーチケットを使うと、すぐ出られる。`,
       ) +
       plain("自分の店で改装・抵当・交渉をしたければ、サイコロの前後に行う。終わったら次の人へ。") +
       `</ol>`,
@@ -103,9 +109,10 @@ function pageTwo(): Sheet {
     para("店の飲み代は、その権利書の早見表を見る。店の改装レベル(土地のみ〜最大)の行を読む。同じ色の店をすべて持つ人(独占)は、独占の列を読む。") +
       `<ul>` +
       plain("コンビニは持っている軒数、タクシー会社・送迎バス会社はサイコロ1個の目で決まる。権利書の欄に書いてある。") +
-      plain("飲み代が出たら、次のどれかで払う。免除権チップで打ち消す/抵当に入れて免除権を得る/交渉する/飲む。") +
-      plain("今は飲みたくないときは先送りできる。先送りした量はスコアシートの「先送り」欄に書き、後で飲んだら格子に塗る。") +
-      plain("先送りした量は、脱落ラインの数え方には入らない。飲んだときに初めて格子へ塗る。") +
+      plain(
+        "飲み代が出たら(初回購入・改装・返済を含む)、次のどれかで払う。免除権チップで打ち消す/抵当に入れて免除権を得る/交渉する/飲む(一部だけ免除権も可)。",
+      ) +
+      plain("紙版ではスコアシートや「先送り」は使わない。その場で払うか交渉する。") +
       `</ul>`,
   );
 
@@ -113,7 +120,7 @@ function pageTwo(): Sheet {
     "build",
     "改装",
     para(
-      `自分の番に、自分の店を1段ずつ改装できる(最大で${MAX_SHOP_LEVEL}段)。改装費は権利書に書いてある量の飲み代で、レベルタイルを店の上に置く。` +
+      `自分の番に、自分の店を1段ずつ改装できる(最大で${MAX_SHOP_LEVEL}段)。改装費は権利書に書いてある量で、飲むか免除権チップで払い、レベルタイルを店の上に置く。` +
         "抵当中の店は改装できない。",
     ),
   );
@@ -123,7 +130,7 @@ function pageTwo(): Sheet {
     "抵当",
     para(
       "飲み代を払えないとき、自分の店を抵当に入れると、権利書の「抵当」の量の免除権を得る。抵当中の店は、飲み代を取れない。" +
-        "取り戻すには、権利書の「返済」の量の飲み代を払う。",
+        "取り戻すには、権利書の「返済」の量を飲むか免除権で払う。",
     ),
   );
 
@@ -139,11 +146,10 @@ function pageTwo(): Sheet {
 
   const out = box(
     "elimination",
-    "脱落と順位",
+    "終了条件と勝敗",
     para(
-      `累計の飲酒量が${DEFAULT_ELIMINATION_THRESHOLD} unitに達したら脱落。持っていた店はすべて更地に戻り、先送り分も消える。` +
-        "自分から降りる(自己破産)こともできる。" +
-        "順位は、最後の1人まで続けるなら脱落が遅い順。最初の脱落で終えるなら、累計の飲酒量が少ない順。",
+      "誰か1人の手持ちの免除権が0 unitになった時点でゲーム終了(支払い・購入・改装・カード効果いずれで0になっても終了。もう飲めないときのギブアップでも終了)。" +
+        "免除権が0になった(またはギブアップした)人が負けとなり、他で順位を付ける場合は残りの免除権と所有店で決める。",
     ),
   );
 
@@ -152,11 +158,12 @@ function pageTwo(): Sheet {
     "differences",
     "アプリ版との違い",
     `<ul class="diff">` +
+      li("初期免除権と購入: ", `アプリは0スタート。紙版は${INITIAL_EXEMPTION_UNITS} unitを持って始め、初回購入や改装にも免除権を使える。`) +
+      li("終了条件と記録: ", "スコアシートと先送り・状態マーカーは廃止。手持ちの免除権が0 unitになった人が出た時点で終了。") +
       li("成長率: ", `飲み代の上がり方は「${growth}」に固定。権利書の早見表がそのまま使える。`) +
-      li("カードの重み: ", "アプリでは出やすさに差があるカードを、紙では同じカードの枚数で再現している。よく出るカードは複数枚ある。") +
-      li("引いたカード: ", "引いたら捨て札にし、山が尽きたら捨て札を切り直して山に戻す。") +
-      li("店名の付け替え: ", "アプリの店名を自分で付けるモードは、紙版では省略している。必要に応じて鉛筆で書き換えてもよい。") +
-      li("終了条件: ", "アプリは設定で選ぶ。紙版は、始める前に卓で決める。「最初の脱落で終了」か「最後の1人まで」。") +
+      li("カード調整: ", "重みを枚数で再現し、累計飲酒量や直前位置を使う一部カードは紙版向けに調整している。") +
+      li("引いたカード: ", "捨て札にし、山が尽きたら切り直して戻す。持続効果カードは使うまで手元に置く。") +
+      li("店名の付け替え: ", "省略している。必要に応じて鉛筆で書き換えてもよい。") +
       `</ul>`,
   );
 

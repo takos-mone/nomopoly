@@ -1,6 +1,7 @@
 /**
  * 紙版キットのデータ層。
  * 権利書の飲み代はアプリと同じ rent.ts の関数から導出する(手打ちするとバランス調整のたびにずれる)。
+ * 山札はアプリの cards.ts を土台にしつつ、スコアシート廃止など紙版ならではの調整だけをここで上書きする。
  */
 import { BOARD, COLOR_GROUP_LABEL } from "../../src/data/board";
 import { CHANCE_CARDS, COMMUNITY_CHEST_CARDS, cardWeight } from "../../src/data/cards";
@@ -38,6 +39,32 @@ export interface PrintCard {
   description: string;
   copyIndex: number;
   copyTotal: number;
+}
+
+export interface PaperCardOverride {
+  description?: string;
+  weight?: number;
+}
+
+/**
+ * 紙版専用のカード文面・枚数調整(アプリ本体 cards.ts は保護対象のため触らず、ここで上書きする)。
+ * - c21: 直前マスは酔うと忘れやすいため、サイコロ1個の出目ぶん戻る方式に変更
+ * - cc4/cc14: スコアシート廃止で累計飲酒量が追えないため、卓上で解決できる効果へ差し替え
+ * - cc1/cc5/cc7/cc12: 初期免除権10配布に合わせて全体免除のばら撒きを抑え、対人イベントを増やす
+ */
+export const PAPER_CARD_OVERRIDES: Record<string, PaperCardOverride> = {
+  c21: { description: "サイコロを1個振り、出た目だけ戻る(そのマスの効果を受ける)" },
+  cc1: { weight: 1 },
+  cc4: { description: "今一番酔っていると全員が認めた人1人に免除権+3" },
+  cc5: { weight: 1 },
+  cc7: { weight: 3 },
+  cc12: { weight: 3 },
+  cc14: { description: "全員で水(またはノンアル)を1杯飲んで休憩! 全員に免除権+2" },
+};
+
+/** 紙版におけるカード枚数。上書きがあればそちらを使う */
+export function paperCardWeight(card: CardDef): number {
+  return PAPER_CARD_OVERRIDES[card.id]?.weight ?? cardWeight(card);
 }
 
 /**
@@ -99,16 +126,17 @@ export function buildDeeds(): Deed[] {
   });
 }
 
-/** 抽選の重みの数だけ同じカードを並べる(紙の山札でも出現率をアプリと一致させる) */
+/** 紙版の重みの数だけ同じカードを並べる */
 export function buildDeck(pile: "chance" | "communityChest"): PrintCard[] {
   const defs: CardDef[] = pile === "chance" ? CHANCE_CARDS : COMMUNITY_CHEST_CARDS;
   return defs.flatMap((card) => {
-    const copyTotal = cardWeight(card);
+    const copyTotal = paperCardWeight(card);
+    const description = PAPER_CARD_OVERRIDES[card.id]?.description ?? card.description;
     return Array.from({ length: copyTotal }, (_, i) => ({
       pile,
       id: card.id,
       name: card.name,
-      description: card.description,
+      description,
       copyIndex: i + 1,
       copyTotal,
     }));
