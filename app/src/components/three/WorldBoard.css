@@ -191,6 +191,23 @@
   color: var(--ink);
 }
 
+.world-render-recovery {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-strong);
+  text-align: center;
+  font-size: 13px;
+}
+
 @media (max-width: 600px) {
   .world-viewport { height: 430px; }
   .world-toolbar { padding: 11px; gap: 8px; }

@@ -27,6 +27,25 @@ function brandAssets(key: string): Plugin {
   const meta = BRAND_META[key] ?? BRAND_META.nomopoly
   return {
     name: 'brand-assets',
+    configureServer(server) {
+      // Brand media is emitted into dist for production. Serve the selected brand's
+      // same files during Vite development so the banner does not become a broken image.
+      server.middlewares.use((req, res, next) => {
+        const pathname = new URL(req.url ?? '/', 'http://localhost').pathname
+        const allowed = new Set(['/icons/banner.png', '/icons/app-icon.png', '/icons/apple-touch-icon.png', '/illustrations/poses.png'])
+        if (!allowed.has(pathname)) return next()
+        const file = resolve(__dirname, 'brand-assets', key, `.${pathname}`)
+        try {
+          const body = readFileSync(file)
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'image/png')
+          res.setHeader('Cache-Control', 'no-cache')
+          res.end(body)
+        } catch {
+          next()
+        }
+      })
+    },
     transformIndexHtml: (html) =>
       html
         .replace(/%BRAND_NAME%/g, meta.name)
