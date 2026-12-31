@@ -34,6 +34,10 @@ function App() {
   if (window.location.pathname.replace(/\/$/, "").endsWith("/fortune-2027")) {
     return <NewYearFortune />;
   }
+  return <NomopolyApp />;
+}
+
+function NomopolyApp() {
   const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState);
   const [selectedSquareId, setSelectedSquareId] = useState<number | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
