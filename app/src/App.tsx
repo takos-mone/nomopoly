@@ -25,7 +25,8 @@ import type { CardView } from "./components/three/Card3D";
 import { IDLE_DICE, type DiceView } from "./components/three/Dice3D";
 import "./App.css";
 import "./world.css";
-import { NewYearFortune } from "./components/NewYearFortune";
+// 年始占いは身内向け版だけ。一般公開版では空の差し替え先に替わる(#fortune)。
+import { NewYearFortune } from "#fortune";
 
 /** 駒が止まってからポップアップを出すまでの「ため」 */
 const LANDING_PAUSE_MS = 700;

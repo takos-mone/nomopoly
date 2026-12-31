@@ -11,7 +11,8 @@
        型検査では代表として身内向けの版を見る(両ブランドで同じ型のため)。 */
     "paths": {
       "#brand": ["./src/brands/nomopoly.ts"],
-      "#illustration": ["./src/components/IllustrationSprite.tsx"]
+      "#illustration": ["./src/components/IllustrationSprite.tsx"],
+      "#fortune": ["./src/components/NewYearFortune.tsx"]
     },
     "skipLibCheck": true,
 

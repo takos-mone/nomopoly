@@ -13,6 +13,7 @@ export default defineConfig({
     alias: {
       '#brand': resolve(__dirname, 'src/brands/nomopoly.ts'),
       '#illustration': resolve(__dirname, 'src/components/IllustrationSprite.tsx'),
+      '#fortune': resolve(__dirname, 'src/components/NewYearFortune.tsx'),
     },
   },
 });
