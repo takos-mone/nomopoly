@@ -1,0 +1,273 @@
+.fortune-shell {
+  min-height: 100svh;
+  width: 100%;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+}
+
+.fortune-existing-board {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.fortune-board-controls {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 16px 12px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: #fffdf7f2;
+  box-shadow: var(--shadow-strong);
+  backdrop-filter: blur(2px);
+}
+
+.fortune-board-controls .primary-button {
+  width: min(100%, 280px);
+}
+
+.fortune-board-controls small {
+  color: var(--ink-soft);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.fortune-world-result {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 360px);
+  max-height: calc(100svh - 36px);
+  overflow-y: auto;
+  cursor: default;
+}
+
+.fortune-world-result .notice-card {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 18px 20px 14px;
+  transform-origin: 50% 60%;
+  animation: fortune-card-grand-reveal 1.35s cubic-bezier(0.16, 0.82, 0.22, 1.16) both,
+    fortune-card-sway 3.4s ease-in-out 1.35s infinite;
+  box-shadow: 0 18px 48px #050713aa;
+}
+
+@keyframes fortune-card-grand-reveal {
+  0% { opacity: 0; transform: perspective(900px) translateY(90px) rotateX(72deg) rotateY(-540deg) rotateZ(-24deg) scale(.18); filter: brightness(3.2) blur(8px); }
+  52% { opacity: 1; transform: perspective(900px) translateY(-10px) rotateX(-9deg) rotateY(28deg) rotateZ(7deg) scale(1.07); filter: brightness(1.65) blur(0); }
+  74% { transform: perspective(900px) translateY(3px) rotateX(5deg) rotateY(-12deg) rotateZ(-3deg) scale(.98); filter: brightness(1.12); }
+  100% { opacity: 1; transform: perspective(900px) translateY(0) rotateX(0) rotateY(0) rotateZ(0) scale(1); filter: brightness(1); }
+}
+
+@keyframes fortune-card-sway {
+  0%, 100% { transform: perspective(900px) rotateZ(-1deg) rotateY(-1deg) translateY(0); }
+  50% { transform: perspective(900px) rotateZ(1deg) rotateY(1.5deg) translateY(-5px); }
+}
+
+.fortune-reading-suspense {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 360px);
+  padding: 24px 18px 21px;
+  border: 2px solid #ffdf6a;
+  border-radius: 22px;
+  color: #fff7d2;
+  text-align: center;
+  background: linear-gradient(145deg, #15284bF2, #43164ff2 55%, #812434f2);
+  box-shadow: 0 0 28px 8px #e7a64488, inset 0 0 24px #ffffff18;
+  animation: fortune-suspense-float 1.15s ease-in-out infinite alternate;
+}
+
+.fortune-card-draw-status {
+  padding: 8px 13px;
+  border: 1px solid #fff3ce;
+  border-radius: 999px;
+  color: #fff8e4;
+  background: #111a2dcc;
+  font-family: var(--heading);
+  font-size: 13px;
+  text-shadow: 0 1px 8px #000;
+  animation: fortune-suspense-float 0.9s ease-in-out infinite alternate;
+}
+
+.fortune-reading-suspense strong {
+  font-family: var(--heading);
+  font-size: 20px;
+  text-shadow: 0 0 12px #ffd75b;
+}
+
+.fortune-reading-suspense small { color: #ffe6ad; }
+
+.fortune-reading-orbit {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 4px solid #ffe46a;
+  border-radius: 18px;
+  color: #fff3a4;
+  font: 800 46px/1 var(--heading);
+  background: linear-gradient(145deg, #e34c6a, #60338b 50%, #186b9a);
+  box-shadow: 0 0 22px #ffcf4d, inset 0 0 14px #fff9;
+  animation: fortune-orbit-card 1.25s ease-in-out infinite;
+}
+
+@keyframes fortune-orbit-card {
+  0% { transform: perspective(500px) rotateY(-35deg) rotateX(12deg) scale(.94); }
+  50% { transform: perspective(500px) rotateY(180deg) rotateX(-12deg) scale(1.08); }
+  100% { transform: perspective(500px) rotateY(395deg) rotateX(12deg) scale(.94); }
+}
+
+@keyframes fortune-suspense-float {
+  from { transform: translateY(5px) rotateZ(-1deg); }
+  to { transform: translateY(-5px) rotateZ(1deg); }
+}
+
+@media (max-width: 600px) {
+  .fortune-world-result,
+  .fortune-reading-suspense {
+    width: min(100%, 420px);
+    max-height: calc(100svh - 32px);
+  }
+
+  .fortune-world-result .notice-card { padding: 15px 16px 13px; }
+  .fortune-world-result .notice-card__icon { margin: 8px 0 5px; }
+  .fortune-world-result .notice-card__title { font-size: clamp(20px, 6vw, 27px); }
+  .fortune-world-result .notice-card__detail { font-size: clamp(17px, 4.8vw, 20px); }
+  .fortune-reading-suspense { padding: 20px 15px 17px; }
+}
+
+.fortune-world-result .notice-card__icon {
+  margin: 12px 0 8px;
+}
+
+.fortune-world-result .notice-card__title {
+  margin-bottom: 6px;
+}
+
+.fortune-world-result .fortune-rank {
+  margin: 0 0 8px;
+  color: var(--noren-dark);
+  font-family: var(--heading);
+  font-size: 22px;
+}
+
+.fortune-world-result .notice-card__detail {
+  margin-top: 8px;
+  font-size: clamp(18px, 2.1vw, 22px);
+  line-height: 1.65;
+}
+
+.fortune-invite {
+  margin: 14px 0 0;
+  font-family: var(--heading);
+  font-size: clamp(14px, 1.8vw, 17px);
+  font-weight: 800;
+  line-height: 1.55;
+  color: var(--noren-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fortune-world-result .notice-card,
+  .fortune-reading-suspense,
+  .fortune-reading-orbit {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+.fortune-return-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  margin-top: 10px;
+  padding: 6px 13px;
+  font-size: 13px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--noren);
+  color: #fffdf7;
+  font-family: var(--heading);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 3px 0 var(--noren-dark);
+}
+
+.fortune-return-link:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.world-board--minimal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: 100vw;
+  height: 100svh;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.world-board--minimal .world-viewport {
+  width: 100%;
+  height: 100svh;
+  background: #e8d2ac;
+}
+
+.world-board--minimal .world-viewport canvas {
+  position: absolute !important;
+  inset: 0;
+  z-index: 1;
+  background: transparent !important;
+}
+
+.world-board--new-year .world-action-overlay {
+  inset: 0;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 0 18px max(34px, env(safe-area-inset-bottom));
+}
+
+.world-board--new-year .world-action-overlay:has(.fortune-world-result),
+.world-board--new-year .world-action-overlay:has(.fortune-reading-suspense) {
+  align-items: center;
+  padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+}
+
+.world-board--new-year .fortune-ar-overlay {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 28px 18px max(42px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.fortune-ar-overlay .primary-button {
+  pointer-events: auto;
+}
+
+.fortune-ar-overlay .primary-button {
+  width: min(100%, 320px);
+  font-size: 17px;
+  padding: 14px 22px;
+}
+
+
+.fortune-board-title {
+  width: 100%;
+  padding: 4px 10px 7px;
+  border-bottom: 1px solid var(--border);
+  color: var(--noren-dark);
+  font-family: var(--heading);
+  font-size: 17px;
+}

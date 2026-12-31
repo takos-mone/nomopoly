@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, OrbitControls } from "@react-three/drei";
-import { Group, MOUSE, MeshStandardMaterial, NoToneMapping, RepeatWrapping, TOUCH, Vector3 } from "three";
+import { Center, Html, OrbitControls, Text3D } from "@react-three/drei";
+import { AdditiveBlending, BufferAttribute, Group, MOUSE, MeshStandardMaterial, NoToneMapping, Points, RepeatWrapping, SpotLight, TOUCH, Vector3 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { GROUP_COLOR } from "../../theme";
 import { PLAYER_COLORS } from "../../data/playerColors";
@@ -784,11 +784,14 @@ function Token({ player, position, active }: { player: Player; position: number;
 
 function CameraRig({
   targetId,
+  showcase,
   exploring,
   onExplore,
   recenterKey,
 }: {
   targetId: number;
+  /** 年始の導入画面は、盤面と宙に浮く文字を一緒に見せる固定画角にする。 */
+  showcase: boolean;
   /** ユーザーが自分で見渡している間は true。このあいだカメラには触らない。 */
   exploring: boolean;
   onExplore: () => void;
@@ -816,12 +819,19 @@ function CameraRig({
   const narrow = size.width < 600;
   useEffect(() => {
     pendingReset.current = true;
-  }, [recenterKey, narrow]);
+  }, [recenterKey, narrow, showcase]);
 
   const placeCamera = () => {
     const c = controls.current;
     if (!c) return;
     azimuthOffset.current = 0;
+    if (showcase) {
+      const distance = narrow ? 29 : 24;
+      c.target.set(0, 5.2, 0);
+      camera.position.set(distance * 0.68, 5.2 + distance * 0.48, distance * 0.72);
+      c.update();
+      return;
+    }
     const [x, , z] = worldPosition(targetIdRef.current);
     const [ox, oz] = outwardDirection(targetIdRef.current);
     const d = narrow ? 12 : 10;
@@ -875,7 +885,7 @@ function CameraRig({
       return;
     }
     // 掴んでいる間は追従で引っ張り合わない
-    if (exploring || dragging.current) return;
+    if (showcase || exploring || dragging.current) return;
 
     // 手番の駒を、盤の内側から街並みごしに見る。
     // 距離(ズーム)と仰角はユーザーの操作結果なので書き換えず、方位角と注視点だけ寄せる。
@@ -924,21 +934,22 @@ function Town(props: SceneProps) {
   const { state, visualPositions, onSelectSquare } = props;
   const current = state.players[state.currentPlayerIndex];
   const { effects, shakeKey, pilePulse } = useBoardEffects(state);
+  const nightShow = !!props.newYearWorld;
   // Webフォントが遅れて届くと、マスの文字が代替フォントで焼き付いたままになる。
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => whenTileFontsReady(redraw), []);
   return (
     <>
-      <color attach="background" args={["#e8d2ac"]} />
-      <fog attach="fog" args={["#e8d2ac", 50, 96]} />
+      <color attach="background" args={[nightShow ? "#080b20" : "#e8d2ac"]} />
+      <fog attach="fog" args={[nightShow ? "#080b20" : "#e8d2ac", nightShow ? 42 : 50, nightShow ? 82 : 96]} />
       {/* three.js の物理ライティングでは拡散反射に 1/π が掛かる。
           上向き面の合計が (1.05 + 0.72)/π + 1.65*0.81/π ≒ 0.97 になり、
           クリーム地は白飛びせず明るく、色帯と芝は彩度を保つ。 */}
-      <ambientLight intensity={1.05} />
-      <hemisphereLight args={["#fff3d8", "#6d8f63", 0.72]} />
+      <ambientLight intensity={nightShow ? 0.48 : 1.05} />
+      <hemisphereLight args={[nightShow ? "#8b9bd2" : "#fff3d8", nightShow ? "#18233d" : "#6d8f63", nightShow ? 0.48 : 0.72]} />
       <directionalLight
         position={[-12, 22, 10]}
-        intensity={1.65}
+        intensity={nightShow ? 0.55 : 1.65}
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-14}
@@ -947,6 +958,7 @@ function Town(props: SceneProps) {
         shadow-camera-bottom={-14}
         shadow-bias={-0.001}
       />
+      {nightShow && <SpotlightShow />}
       <ShakeGroup shakeKey={shakeKey}>
         {/* 芝生 → 砂色の台座 → 金のトリム → 黒い盤下地。マスのすき間から黒地が覗いて罫線に見える。 */}
         <Box size={[52, 1.0, 52]} position={[0, -1.1, 0]} color={PAVEMENT} receiveShadow />
@@ -986,16 +998,125 @@ function Town(props: SceneProps) {
         />
         <PlayerStands players={state.players} />
         <BoardEffectLayer effects={effects} />
+        {props.newYearWorld && <NewYearGreeting />}
       </ShakeGroup>
+      {props.newYearWorld && <NewYearFireworks />}
       <Card3D view={props.cardView} />
       <CameraRig
         targetId={visualPositions[current?.id] ?? current?.position ?? 0}
         exploring={props.exploring}
         onExplore={props.onExplore}
         recenterKey={props.recenterKey}
+        showcase={props.cameraShowcase ?? !!props.newYearWorld}
       />
     </>
   );
+}
+
+/** 盤面に固定した押し出し文字。明るい金色の面と暗い側面を持つ。 */
+function NewYearGreeting() {
+  return (
+    <group position={[0, 9.5, 0]} rotation={[0, Math.PI / 4, 0]}>
+      <Center position={[0, 1.1, 0]}>
+        <Text3D font="/fonts/helvetiker_bold.typeface.json" size={1.52} height={0.78} curveSegments={12} bevelEnabled bevelThickness={0.08} bevelSize={0.045} bevelSegments={3}>
+          Happy New Year
+          <meshBasicMaterial attach="material-0" color="#ffe36b" toneMapped={false} />
+          <meshStandardMaterial attach="material-1" color="#713406" metalness={0.72} roughness={0.3} />
+        </Text3D>
+      </Center>
+      <Center position={[0, -1.0, 0]}>
+        <Text3D font="/fonts/helvetiker_bold.typeface.json" size={1.95} height={0.9} curveSegments={12} bevelEnabled bevelThickness={0.09} bevelSize={0.05} bevelSegments={3}>
+          2027
+          <meshBasicMaterial attach="material-0" color="#fff17b" toneMapped={false} />
+          <meshStandardMaterial attach="material-1" color="#713406" metalness={0.72} roughness={0.3} />
+        </Text3D>
+      </Center>
+      <pointLight position={[0, 0, 1]} color="#ffe773" intensity={14} distance={17} decay={2} />
+    </group>
+  );
+}
+
+/** 動く色付きスポットと、空気中に見える柔らかな光の筋。 */
+function SpotlightShow() {
+  const lights = useRef<Array<SpotLight | null>>([]);
+  const beams = useRef<Array<Group | null>>([]);
+  const palette = ["#5da8ff", "#ff429a", "#49f0ff", "#ffc14a"];
+  const sourcePositions: Array<[number, number, number]> = [[-11, 0.45, -11], [11, 0.45, -11], [11, 0.45, 11], [-11, 0.45, 11]];
+  useFrame(({ clock }) => {
+    const time = clock.elapsedTime;
+    lights.current.forEach((light, index) => {
+      if (!light) return;
+      const angle = time * (index % 2 ? -0.58 : 0.52) + index * Math.PI / 2;
+      const [sourceX, sourceY, sourceZ] = sourcePositions[index];
+      light.position.set(sourceX, sourceY, sourceZ);
+      light.target.position.set(Math.cos(angle) * 15, 15, Math.sin(angle) * 15);
+      light.target.updateMatrixWorld();
+      const beam = beams.current[index];
+      if (beam) {
+        beam.position.set(sourceX, 0.45, sourceZ);
+        beam.rotation.set(0.12 + Math.sin(time * 0.65 + index) * 0.22, angle + Math.PI / 4, Math.cos(time * 0.6 + index) * 0.18);
+      }
+    });
+  });
+  return <group>
+    {palette.map((color, index) => <group key={color}>
+      <spotLight ref={(node) => { lights.current[index] = node; }} color={color} intensity={180} distance={34} angle={0.48} penumbra={0.8} decay={1.4} />
+      <group ref={(node) => { beams.current[index] = node; }}>
+        <mesh position={[0, 7.7, 0]} rotation={[Math.PI, 0, 0]}>
+          <coneGeometry args={[4.2, 15.4, 28, 1, true]} />
+          <meshBasicMaterial color={color} transparent opacity={0.055} blending={AdditiveBlending} depthWrite={false} side={2} />
+        </mesh>
+      </group>
+    </group>)}
+  </group>;
+}
+
+/** 3つの粒子バーストを繰り返し、盤面のまわりで花火が開く。 */
+function FireworkBurst({ position, color, delay = 0 }: { position: [number, number, number]; color: string; delay?: number }) {
+  const burst = useRef<Points>(null);
+  const clock = useRef(delay);
+  const directions = useMemo(() => Array.from({ length: 42 }, (_, index) => {
+    const y = 1 - (index / 41) * 2;
+    const radius = Math.sqrt(1 - y * y);
+    const angle = index * Math.PI * (3 - Math.sqrt(5));
+    return [Math.cos(angle) * radius, y, Math.sin(angle) * radius] as [number, number, number];
+  }), []);
+  const positionData = useMemo(() => new Float32Array(directions.length * 3), [directions]);
+  useFrame((_, delta) => {
+    const points = burst.current;
+    if (!points) return;
+    clock.current += delta;
+    const cycle = clock.current % 3.2;
+    const active = cycle < 1.65;
+    const progress = Math.min(cycle / 1.65, 1);
+    points.visible = active;
+    directions.forEach((direction, index) => {
+      const offset = index * 3;
+      positionData[offset] = direction[0] * progress * 4.2;
+      positionData[offset + 1] = direction[1] * progress * 4.2 - progress * progress * 1.1;
+      positionData[offset + 2] = direction[2] * progress * 4.2;
+    });
+    const attribute = points.geometry.getAttribute("position") as BufferAttribute;
+    attribute.needsUpdate = true;
+    points.scale.setScalar(Math.max(0.015, 1 - progress));
+    const material = points.material as import("three").PointsMaterial;
+    material.opacity = 1 - progress;
+  });
+  return <points ref={burst} position={position}>
+    <bufferGeometry><bufferAttribute attach="attributes-position" args={[positionData, 3]} /></bufferGeometry>
+    <pointsMaterial color={color} size={0.36} sizeAttenuation transparent depthWrite={false} blending={AdditiveBlending} />
+  </points>;
+}
+
+function NewYearFireworks() {
+  return <group>
+    <FireworkBurst position={[-7.2, 7.5, -6.2]} color="#fff348" delay={0} />
+    <FireworkBurst position={[7.2, 8.2, -4.8]} color="#ff3158" delay={0.55} />
+    <FireworkBurst position={[0.2, 12.6, -8]} color="#48dcff" delay={1.1} />
+    <FireworkBurst position={[-7, 9.8, 5.8]} color="#ae72ff" delay={1.65} />
+    <FireworkBurst position={[7.5, 7.3, 5]} color="#47ffb2" delay={2.2} />
+    <FireworkBurst position={[1.5, 10, 8]} color="#ff8d32" delay={2.75} />
+  </group>;
 }
 
 /**
@@ -1005,36 +1126,51 @@ function Town(props: SceneProps) {
  * 既定では失われたきり戻らず、盤が真っ白のままになる。preventDefault で
  * 復帰を許可しておくと、一瞬ちらつくだけで描き直される。
  */
-function ContextRecovery() {
+function ContextRecovery({ onLost: onLostProp, onRestored: onRestoredProp }: { onLost: () => void; onRestored: () => void }) {
   const { gl, invalidate } = useThree();
   useEffect(() => {
     const canvas = gl.domElement;
-    const onLost = (e: Event) => {
+    const handleLost = (e: Event) => {
       e.preventDefault();
+      onLostProp();
     };
-    const onRestored = () => invalidate();
-    canvas.addEventListener("webglcontextlost", onLost);
-    canvas.addEventListener("webglcontextrestored", onRestored);
+    const handleRestored = () => {
+      invalidate();
+      onRestoredProp();
+    };
+    canvas.addEventListener("webglcontextlost", handleLost);
+    canvas.addEventListener("webglcontextrestored", handleRestored);
     return () => {
-      canvas.removeEventListener("webglcontextlost", onLost);
-      canvas.removeEventListener("webglcontextrestored", onRestored);
+      canvas.removeEventListener("webglcontextlost", handleLost);
+      canvas.removeEventListener("webglcontextrestored", handleRestored);
     };
-  }, [gl, invalidate]);
+  }, [gl, invalidate, onLostProp, onRestoredProp]);
   return null;
 }
 
 export default function WorldScene(props: SceneProps) {
-  return (
+  const [rendererKey, setRendererKey] = useState(0);
+  const recoveryAttempts = useRef(0);
+  const onContextLost = useCallback(() => {
+    if (recoveryAttempts.current > 0) return;
+    recoveryAttempts.current += 1;
+    // Chrome may not emit `webglcontextrestored` after a GPU reset. Dispose the lost
+    // renderer and create one fresh context once; this also releases its old GPU buffers.
+    window.setTimeout(() => setRendererKey((key) => key + 1), 250);
+  }, []);
+  const onContextReady = useCallback(() => {}, []);
+  return <>
     <Canvas
-      shadows
-      dpr={[1, 1.5]}
-      camera={{ position: [16, 21, 20], fov: 42, near: 0.1, far: 120 }}
+      key={rendererKey}
+      shadows={!props.newYearWorld}
+      dpr={props.newYearWorld ? 1 : [1, 1.5]}
+      camera={{ position: [16, 21, 20], fov: props.newYearWorld ? 60 : 42, near: 0.1, far: 120 }}
       // トーンマッピングなし: おもちゃの盤らしいベタ塗りの発色を保つ(ACESだと彩度が落ちる)。
-      gl={{ antialias: true, powerPreference: "low-power", toneMapping: NoToneMapping }}
-      fallback={<p>3D非対応の端末です。平面表示に切り替えてください。</p>}
+      gl={{ antialias: true, alpha: true, powerPreference: "low-power", toneMapping: NoToneMapping }}
+      fallback={<p>3D表示に対応していない端末です。</p>}
     >
-      <ContextRecovery />
+      <ContextRecovery onLost={onContextLost} onRestored={onContextReady} />
       <Town {...props} />
     </Canvas>
-  );
+  </>;
 }

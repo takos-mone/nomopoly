@@ -25,11 +25,15 @@ import type { CardView } from "./components/three/Card3D";
 import { IDLE_DICE, type DiceView } from "./components/three/Dice3D";
 import "./App.css";
 import "./world.css";
+import { NewYearFortune } from "./components/NewYearFortune";
 
 /** 駒が止まってからポップアップを出すまでの「ため」 */
 const LANDING_PAUSE_MS = 700;
 
 function App() {
+  if (window.location.pathname.replace(/\/$/, "").endsWith("/fortune-2027")) {
+    return <NewYearFortune />;
+  }
   const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState);
   const [selectedSquareId, setSelectedSquareId] = useState<number | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
