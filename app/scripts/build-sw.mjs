@@ -39,6 +39,14 @@ const version = createHash("sha256")
 
 // フォントのURLは index.html を正とする(二重管理を避ける)
 const html = readFileSync(join(dist, "index.html"), "utf8");
+
+// GitHub Pages は存在しないパスに 404.html を返す。年始占いのような
+// アプリ内ルートを直接開いてもらうため、index.html の複製を置いて
+// アプリ側でパスを見て振り分けられるようにする(Firebase 側は
+// rewrites で同じことをしている)。
+if (process.env.GITHUB_PAGES) {
+  writeFileSync(join(dist, "404.html"), html);
+}
 const fontCss = html.match(/href="(https:\/\/fonts\.googleapis\.com\/css2[^"]+)"/)?.[1] ?? "";
 
 const source = readFileSync(swPath, "utf8")
