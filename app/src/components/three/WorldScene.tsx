@@ -1013,19 +1013,23 @@ function Town(props: SceneProps) {
   );
 }
 
-/** 盤面に固定した押し出し文字。明るい金色の面と暗い側面を持つ。 */
+/**
+ * 盤面に固定した押し出し文字。明るい金色の面と暗い側面を持つ。
+ * フォントのパスは BASE_URL から作る。Pages は /nomopoly/ 配下で配信されるため、
+ * ルート絶対パスだと取得が404になり、3Dシーン全体が落ちる。
+ */
 function NewYearGreeting() {
   return (
     <group position={[0, 9.5, 0]} rotation={[0, Math.PI / 4, 0]}>
       <Center position={[0, 1.1, 0]}>
-        <Text3D font="/fonts/helvetiker_bold.typeface.json" size={1.52} height={0.78} curveSegments={12} bevelEnabled bevelThickness={0.08} bevelSize={0.045} bevelSegments={3}>
+        <Text3D font={`${import.meta.env.BASE_URL}fonts/helvetiker_bold.typeface.json`} size={1.52} height={0.78} curveSegments={12} bevelEnabled bevelThickness={0.08} bevelSize={0.045} bevelSegments={3}>
           Happy New Year
           <meshBasicMaterial attach="material-0" color="#ffe36b" toneMapped={false} />
           <meshStandardMaterial attach="material-1" color="#713406" metalness={0.72} roughness={0.3} />
         </Text3D>
       </Center>
       <Center position={[0, -1.0, 0]}>
-        <Text3D font="/fonts/helvetiker_bold.typeface.json" size={1.95} height={0.9} curveSegments={12} bevelEnabled bevelThickness={0.09} bevelSize={0.05} bevelSegments={3}>
+        <Text3D font={`${import.meta.env.BASE_URL}fonts/helvetiker_bold.typeface.json`} size={1.95} height={0.9} curveSegments={12} bevelEnabled bevelThickness={0.09} bevelSize={0.05} bevelSegments={3}>
           2027
           <meshBasicMaterial attach="material-0" color="#fff17b" toneMapped={false} />
           <meshStandardMaterial attach="material-1" color="#713406" metalness={0.72} roughness={0.3} />
