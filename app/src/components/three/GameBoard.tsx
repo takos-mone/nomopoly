@@ -132,7 +132,7 @@ export function GameBoard(props: BoardProps) {
       aria-label={`${BRAND.name}のゲーム盤面`}
     >
       {!props.minimal && <div className="world-toolbar">
-        <div><span className="world-eyebrow">NOMOPOLY · 2027</span><strong>{props.title ?? "夜の街めぐり"}</strong></div>
+        <div><span className="world-eyebrow">{BRAND.latin} · 2027</span><strong>{props.title ?? "夜の街めぐり"}</strong></div>
         <span className="world-turn">TURN {props.state.turn}</span>
         {props.showFlatToggle !== false && <button onClick={() => setFlat(!flat)}>{flat ? "3D表示" : "平面表示"}</button>}
         <button

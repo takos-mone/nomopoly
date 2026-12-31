@@ -120,6 +120,14 @@ export default defineConfig({
           ? 'src/components/IllustrationLantern.tsx'
           : 'src/components/IllustrationSprite.tsx',
       ),
+      // 年始占いは身内向け版の年賀状。一般公開版には占いのコード自体を
+      // 入れない(結果画面の身内向け表記まで混ざるため)。
+      '#fortune': resolve(
+        __dirname,
+        brand === 'hashigoroku'
+          ? 'src/components/NewYearFortuneStub.tsx'
+          : 'src/components/NewYearFortune.tsx',
+      ),
     },
   },
   base,
